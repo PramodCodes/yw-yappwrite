@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>Allow microphone · Meet Voice Notes</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 520px; margin: 60px auto; padding: 0 20px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 6px; border: 0; background: #1a73e8; color: #fff; cursor: pointer; }
+  #result { margin-top: 16px; }
+</style></head>
+<body>
+  <h1>Allow microphone</h1>
+  <p>Meet doesn't play your own voice back into the tab, so the extension needs your microphone to include what <b>you</b> say in the notes. Chrome only asks once.</p>
+  <button id="allow">Allow microphone</button>
+  <p id="result"></p>
+  <script src="mic.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+:root { --fg:#1f1f1f; --muted:#6b6b6b; --line:#e3e3e3; --accent:#1a73e8; --bg:#fff; --field:#fafafa; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e8e8e8; --muted:#9a9a9a; --line:#3a3a3a; --accent:#8ab4f8; --bg:#1f1f1f; --field:#262626; } }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 20px 80px; }
+h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 10px; }
+section { border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
+label { display:block; margin: 0 0 10px; font-weight: 500; }
+label.check { display:flex; gap:8px; align-items:center; margin-top: 24px; }
+input, select, textarea { display:block; width:100%; box-sizing:border-box; margin-top:4px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; font:inherit; color:inherit; background:var(--field); }
+input[type=checkbox] { width:auto; display:inline; margin:0; }
+.two { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.muted, .hint { color: var(--muted); } .hint { font-size: 12.5px; margin: -4px 0 10px; }
+code { font-size: 12px; background: var(--field); border:1px solid var(--line); padding: 0 4px; border-radius: 4px; }
+.row { display:flex; gap:10px; align-items:center; }
+button { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:inherit; cursor:pointer; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+.sticky { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); }
+.group { display:none; } .group.show { display:block; }
+
+.picker-row { margin: 4px 0 10px; } .picker-row > label { margin-bottom: 0; }
+.picker { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.picker select { margin-top: 0; flex: 1; } .picker button { padding: 6px 11px; }
+.picker-row input { margin-top: 6px; } .picker-row .hint { margin: 4px 0 0; }
+.hidden { display: none !important; } .hint.error { color: #b3261e; }
+@media (prefers-color-scheme: dark) { .hint.error { color: #f2b8b5; } }

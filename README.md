@@ -1,0 +1,53 @@
+# Meet Voice Notes (Chrome extension, MVP)
+
+Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side panel as people talk, and you can type into them at any time.
+
+## Install (developer mode)
+
+1. Unzip `meet-voice-notes.zip`.
+2. Open `chrome://extensions`, turn on **Developer mode** (top right).
+3. Click **Load unpacked** and pick the unzipped `meet-voice-notes` folder.
+4. Pin the extension, click its icon: the side panel opens. Click ⚙ to open Settings.
+
+## Set up a model (Settings)
+
+| Provider | What you need |
+|---|---|
+| Anthropic (Claude) | API key from console.anthropic.com. Default model `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper for live notes. |
+| OpenAI | API key. Type any chat model name. |
+| Google Gemini | API key from aistudio.google.com. |
+| OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
+| OpenAI-compatible | Base URL + key: Groq, Together, LM Studio (`http://localhost:1234/v1`), vLLM, llama.cpp. |
+| Local: Ollama | Ollama running locally. Start it with `OLLAMA_ORIGINS=chrome-extension://* ollama serve` so it accepts the extension (on Windows set `OLLAMA_ORIGINS` as an environment variable and restart Ollama). |
+
+The **Model** dropdown loads the models your provider actually offers (for Ollama, the models you have installed) once a key or URL is entered. Press ↻ to reload it, use the search box for long lists, or pick **Other** to type a name. Press **Test model** to check the key and model.
+
+## Use it in a meeting
+
+1. Join the Meet call, click the extension icon.
+2. Optional: fill **Meeting context** (agenda, names, what to focus on). It's sent with every update.
+3. Press **Start**. With the default source, the extension turns on Meet captions and reads them.
+4. A couple of seconds after someone finishes a sentence, the AI starts writing and the new notes stream in word by word at the bottom (at most one update every 6 seconds, configurable). The bar under Start always shows what's running: listening state, source, provider and model, and update style; click it to change them. The 🎙 line shows what's being heard right now. Type in the notes freely: in the default **Append** mode, the AI never rewrites what's already there.
+5. To change the notes, type an instruction under the notes (e.g. "group by topic", "translate to Hindi", "add a decisions section") or use a quick button. **↶** undoes the last AI change.
+6. **Preview** renders the Markdown; ⧉ copies; ⤓ downloads a `.md` file. Notes are saved per meeting link and come back if you reopen the panel.
+
+## Speed tips
+
+- Local models: smaller is faster. On a 4 GB GPU, `qwen3:4b`, `gemma3:4b` or `llama3.2:3b` keep up well. The extension turns off qwen3's "thinking" and keeps the model loaded between updates.
+- Cloud: Claude Haiku, GPT mini models, Gemini Flash, or Groq via OpenRouter answer fastest.
+- "Last update … took Ns" under the bar shows how long the model took.
+
+## Two ways to hear the meeting
+
+- **Meet captions (default, free):** uses Meet's own live captions, so you get speaker names for everyone including you. No speech-to-text costs. Captions must be available in your Meet language.
+- **Tab audio + mic (Whisper):** records the tab's audio plus your microphone in 15-second clips and sends them to a speech-to-text API (OpenAI, Groq, or a local Whisper server). Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
+
+## Privacy
+
+API keys and notes are kept in this browser only (`chrome.storage.local`). Transcript text goes only to the model provider you pick; with Ollama/LM Studio nothing leaves your computer (the "Tab audio" source still sends audio to the speech-to-text server you choose, which can also be local).
+
+## Known limits
+
+- Google changes Meet's page often; if captions stop being picked up, the caption reader (`content/meet-captions.js`) needs its selectors updated.
+- Closing the side panel stops listening (the panel does the work).
+- Tab audio capture starts only after you click the extension icon on that tab (a Chrome rule).

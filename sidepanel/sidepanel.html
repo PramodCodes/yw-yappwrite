@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Meet Voice Notes</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><span id="dot" class="dot"></span> Meet Voice Notes</div>
+    <button id="settingsBtn" class="icon" title="Settings">⚙</button>
+  </header>
+
+  <section class="controls">
+    <div class="row">
+      <select id="source" title="Where the words come from">
+        <option value="captions">Meet captions (free)</option>
+        <option value="audio">Tab audio + mic (Whisper)</option>
+      </select>
+      <button id="startBtn" class="primary">Start</button>
+    </div>
+    <div id="infobar" class="infobar" title="What is running right now. Click to change it in Settings.">
+      <span id="pillState" class="pill state">Idle</span>
+      <span id="pillSource" class="pill"></span>
+      <span id="pillModel" class="pill model"></span>
+      <span id="pillStyle" class="pill"></span>
+    </div>
+    <div id="hearing" class="hearing hidden"></div>
+    <div class="row small">
+      <span id="lastUpdate" class="muted"></span>
+      <button id="updateNowBtn" class="link" title="Send what has been said so far to the AI now">Update now</button>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+  </section>
+
+  <details id="contextBox">
+    <summary>Meeting context <span class="muted">(agenda, names, what to focus on)</span></summary>
+    <textarea id="context" rows="3" placeholder="e.g. Weekly sync with Priya (PM) and Arjun (eng). Focus on launch blockers and dates. Write notes in short bullets."></textarea>
+  </details>
+
+  <section class="notes">
+    <div class="toolbar">
+      <div class="tabs">
+        <button id="editTab" class="tab active">Edit</button>
+        <button id="previewTab" class="tab">Preview</button>
+      </div>
+      <div class="actions">
+        <span id="working" class="working hidden">✎ writing…</span>
+        <button id="undoBtn" class="icon" title="Undo last AI change" disabled>↶</button>
+        <button id="copyBtn" class="icon" title="Copy notes">⧉</button>
+        <button id="downloadBtn" class="icon" title="Download .md">⤓</button>
+        <button id="clearBtn" class="icon" title="Start a new set of notes">⟲</button>
+      </div>
+    </div>
+    <textarea id="notes" spellcheck="true" placeholder="Notes appear here as people talk. Type here any time — your edits are kept."></textarea>
+    <div id="preview" class="preview hidden"></div>
+  </section>
+
+  <section class="refine">
+    <div class="chips">
+      <button class="chip" data-prompt="Reorganize the notes under clear topic headings and add a 3-bullet summary at the top.">Summarize</button>
+      <button class="chip" data-prompt="Collect every action item into an 'Action items' section at the end, with owners and due dates where known.">Action items</button>
+      <button class="chip" data-prompt="Make the notes shorter: keep decisions, numbers and action items, drop the rest.">Shorter</button>
+      <button class="chip" data-prompt="Expand the notes with more detail from the transcript, keeping the same structure.">More detail</button>
+    </div>
+    <form id="refineForm" class="row">
+      <input id="refineInput" placeholder="Tell the AI how to change the notes…" autocomplete="off" />
+      <button id="refineBtn" type="submit">Refine</button>
+    </form>
+  </section>
+
+  <details id="transcriptBox">
+    <summary>Live transcript <span id="transcriptCount" class="muted"></span></summary>
+    <div id="transcript" class="transcript"></div>
+  </details>
+
+  <footer id="status" class="muted"></footer>
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>
