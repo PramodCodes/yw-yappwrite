@@ -33,6 +33,12 @@
         <p class="hint">Get a key at openrouter.ai/keys. One key gives you Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; models marked "free" cost nothing.</p>
       </div>
 
+      <div class="group" data-provider="litellm">
+        <label>Proxy URL <input id="litellmUrl" placeholder="http://localhost:4000" /></label>
+        <label>API key <input id="litellmKey" type="password" placeholder="sk-… (virtual key or master key)" /></label>
+        <p class="hint">Point this at your <a href="https://docs.litellm.ai/docs/simple_proxy" target="_blank" rel="noopener">LiteLLM proxy</a>. The model list shows the model names from your proxy config, so one URL reaches Claude, GPT, Gemini, Bedrock, Azure, Ollama and more, with your own budgets, fallbacks and logging.</p>
+      </div>
+
       <div class="group" data-provider="compat">
         <label>Base URL <input id="compatUrl" placeholder="http://localhost:1234/v1" /></label>
         <label>API key <input id="compatKey" type="password" placeholder="optional for local servers" /></label>
@@ -54,7 +60,7 @@
         <p id="modelHint" class="hint"></p>
       </div>
       <input type="hidden" id="anthropicModel" /><input type="hidden" id="openaiModel" /><input type="hidden" id="geminiModel" />
-      <input type="hidden" id="compatModel" /><input type="hidden" id="openrouterModel" /><input type="hidden" id="ollamaModel" />
+      <input type="hidden" id="compatModel" /><input type="hidden" id="litellmModel" /><input type="hidden" id="openrouterModel" /><input type="hidden" id="ollamaModel" />
       <div class="row"><button id="testLlm">Test model</button><span id="testLlmResult" class="muted"></span></div>
     </section>
 
@@ -80,6 +86,7 @@
       <h2>Tab audio + mic source</h2>
       <p class="muted">Only used when the side panel source is “Tab audio + mic”. Works on any site (Meet, Zoom or Teams in the browser, YouTube). The default “Meet captions” source needs none of this.</p>
       <label>Speech-to-text provider <select id="sttProvider"></select></label>
+      <p class="hint recommend"><b>Recommended for transcription (★): Deepgram, AssemblyAI and Groq Whisper.</b> Deepgram and AssemblyAI stream live, so words appear as they are spoken; Groq is the cheapest and still fast. The others work but are slower or cost more.</p>
       <div class="group" data-stt="groq"><label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" /></label>
         <p class="hint">Whisper on Groq: fast and cheap, sends 15-second clips. Get a key at console.groq.com.</p></div>
       <div class="group" data-stt="deepgram"><label>Deepgram API key <input id="deepgramKey" type="password" /></label>
@@ -89,6 +96,9 @@
       <div class="group" data-stt-streaming><label class="check"><input id="sttSpeakers" type="checkbox" /> Label speakers (Speaker 1, Speaker 2…)</label></div>
       <div class="group" data-stt="openai"><p class="hint">Uses the OpenAI key from above (enter it even if your notes use another provider).</p>
         <label>OpenAI API key <input id="openaiKey2" type="password" placeholder="sk-…" /></label></div>
+      <div class="group" data-stt="litellm"><p class="hint">Uses the LiteLLM proxy URL and key from above (fill them in even if your notes use another provider). Pick a model your proxy routes to a speech-to-text service, such as <code>groq/whisper-large-v3-turbo</code> or <code>deepgram/nova-3</code>.</p>
+        <label>Proxy URL <input id="litellmUrl2" placeholder="http://localhost:4000" /></label>
+        <label>API key <input id="litellmKey2" type="password" /></label></div>
       <div class="group" data-stt="custom">
         <label>Base URL <input id="sttCustomUrl" placeholder="http://localhost:8000/v1" /></label>
         <label>API key <input id="sttCustomKey" type="password" placeholder="optional" /></label>

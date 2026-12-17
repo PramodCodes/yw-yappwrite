@@ -18,6 +18,7 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 | Google Gemini | API key from aistudio.google.com. |
 | OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
 | Speech-to-text (Tab audio source only) | Deepgram key (console.deepgram.com), AssemblyAI key (assemblyai.com/dashboard), Groq key (console.groq.com), or OpenAI key. |
+| LiteLLM proxy | Your [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) URL (default `http://localhost:4000`) and a virtual or master key. The model list shows the model names from your proxy config. It can also handle speech-to-text through its `/audio/transcriptions` route. |
 | OpenAI-compatible | Base URL + key: Groq, Together, LM Studio (`http://localhost:1234/v1`), vLLM, llama.cpp. |
 | Local: Ollama | Ollama running locally. Start it with `OLLAMA_ORIGINS=chrome-extension://* ollama serve` so it accepts the extension (on Windows set `OLLAMA_ORIGINS` as an environment variable and restart Ollama). |
 
@@ -41,10 +42,12 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 
 ## Two ways to hear the meeting
 
+> **Recommended for audio transcription: Deepgram, AssemblyAI and Groq Whisper** (marked ★ in Settings). Deepgram and AssemblyAI stream live; Groq is the cheapest and still fast. OpenAI, LiteLLM and local Whisper also work, but they are slower or cost more.
+
 - **Meet captions (default, free):** uses Meet's own live captions, so you get speaker names for everyone including you. No speech-to-text costs. Captions must be available in your Meet language.
 - **Tab audio + mic:** captures the tab's audio plus your microphone and sends it to the speech-to-text service you pick in Settings:
   - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
-  - **Groq Whisper**, **OpenAI**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
+  - **Groq Whisper**, **OpenAI**, a **LiteLLM proxy**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
 
 ## Privacy
 

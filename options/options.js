@@ -29,6 +29,8 @@ function read() {
   }
   // The STT section has its own copy of the OpenAI key field for convenience.
   if ($('openaiKey2').value.trim() && $('openaiKey2').value.trim() !== out.openaiKey) out.openaiKey = $('openaiKey2').value.trim();
+  if ($('litellmUrl2').value.trim() && $('litellmUrl2').value.trim() !== out.litellmUrl) out.litellmUrl = $('litellmUrl2').value.trim();
+  if ($('litellmKey2').value.trim() && $('litellmKey2').value.trim() !== out.litellmKey) out.litellmKey = $('litellmKey2').value.trim();
   for (const p of Object.keys(PROVIDERS)) if (!out[p + 'Model'] && PROVIDERS[p].defaultModel) out[p + 'Model'] = PROVIDERS[p].defaultModel;
   if (!out.sttModel) out.sttModel = STT_PROVIDERS[out.sttProvider]?.defaultModel || '';
   return out;
@@ -42,11 +44,18 @@ function write(s) {
     else node.value = s[k] ?? '';
   }
   $('openaiKey2').value = s.openaiKey || '';
+  $('litellmUrl2').value = s.litellmUrl || '';
+  $('litellmKey2').value = s.litellmKey || '';
   showGroups();
 }
 
 $('openaiKey').addEventListener('input', () => ($('openaiKey2').value = $('openaiKey').value));
 $('openaiKey2').addEventListener('input', () => ($('openaiKey').value = $('openaiKey2').value));
+// The LiteLLM URL and key appear in both sections; keep the two copies in step.
+for (const [a, b] of [['litellmUrl', 'litellmUrl2'], ['litellmKey', 'litellmKey2']]) {
+  $(a).addEventListener('input', () => ($(b).value = $(a).value));
+  $(b).addEventListener('input', () => ($(a).value = $(b).value));
+}
 $('provider').addEventListener('change', showGroups);
 $('sttProvider').addEventListener('change', showGroups);
 
@@ -54,6 +63,7 @@ $('sttProvider').addEventListener('change', showGroups);
 function requestOriginsFor(s) {
   const urls = [];
   if (s.provider === 'compat') urls.push(s.compatUrl);
+  if (s.provider === 'litellm' || s.sttProvider === 'litellm') urls.push(s.litellmUrl);
   if (s.provider === 'ollama') urls.push(s.ollamaUrl);
   if (s.sttProvider === 'custom') urls.push(s.sttCustomUrl);
   const origins = [];
@@ -168,12 +178,12 @@ const chatPicker = makePicker('model', {
   target: () => $($('provider').value + 'Model'),
   fetch: () => listModels($('provider').value, read(), 'chat'),
   replaceMissing: () => $('provider').value === 'ollama',
-  customUrl: () => ['compat', 'ollama'].includes($('provider').value),
+  customUrl: () => ['compat', 'ollama', 'litellm'].includes($('provider').value),
 });
 const sttPicker = makePicker('stt', {
   target: () => $('sttModel'),
   fetch: () => listModels($('sttProvider').value, read(), 'stt'),
-  customUrl: () => $('sttProvider').value === 'custom',
+  customUrl: () => ['custom', 'litellm'].includes($('sttProvider').value),
 });
 
 $('provider').addEventListener('change', () => {
@@ -184,10 +194,10 @@ $('sttProvider').addEventListener('change', () => {
   $('sttModel').value = '';
   sttPicker.load();
 });
-for (const id of ['anthropicKey', 'openaiKey', 'geminiKey', 'openrouterKey', 'compatUrl', 'compatKey', 'ollamaUrl']) {
+for (const id of ['anthropicKey', 'openaiKey', 'geminiKey', 'openrouterKey', 'litellmUrl', 'litellmKey', 'compatUrl', 'compatKey', 'ollamaUrl']) {
   $(id).addEventListener('input', () => chatPicker.loadSoon());
 }
-for (const id of ['openaiKey', 'openaiKey2', 'groqKey', 'deepgramKey', 'assemblyaiKey', 'sttCustomUrl', 'sttCustomKey']) {
+for (const id of ['openaiKey', 'openaiKey2', 'groqKey', 'deepgramKey', 'assemblyaiKey', 'litellmUrl', 'litellmKey', 'litellmUrl2', 'litellmKey2', 'sttCustomUrl', 'sttCustomKey']) {
   $(id).addEventListener('input', () => sttPicker.loadSoon());
 }
 

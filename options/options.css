@@ -23,3 +23,5 @@ button.primary { background:var(--accent); border-color:var(--accent); color:#ff
 .picker-row input { margin-top: 6px; } .picker-row .hint { margin: 4px 0 0; }
 .hidden { display: none !important; } .hint.error { color: #b3261e; }
 @media (prefers-color-scheme: dark) { .hint.error { color: #f2b8b5; } }
+.hint.recommend { background: #e6f4ea; color: #0d652d; padding: 6px 8px; border-radius: 6px; }
+@media (prefers-color-scheme: dark) { .hint.recommend { background: #1e3a2a; color: #a8dab5; } }
