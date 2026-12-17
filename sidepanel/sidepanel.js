@@ -1,6 +1,6 @@
 import { loadSettings, modelLabel, sttConfig } from '../lib/settings.js';
 import { complete } from '../lib/llm.js';
-import { appendPrompt, rewritePrompt, refinePrompt, isNothing } from '../lib/prompts.js';
+import { appendPrompt, refinePrompt, isNothing } from '../lib/prompts.js';
 import { AudioTranscriber } from '../lib/audio.js';
 import { StreamingTranscriber } from '../lib/stream-stt.js';
 import { renderMarkdown } from '../lib/markdown.js';
@@ -39,9 +39,28 @@ let lastUpdateAt = 0;
 
 // ---------- session persistence ----------
 
+// Sites whose own captions we can read. Each has a content script with the same messages.
+const CAPTION_SITES = {
+  meet: { name: 'Meet', script: 'content/meet-captions.js', cc: 'Turn on captions in Meet (the <b>CC</b> button, or press <b>c</b>).' },
+  youtube: { name: 'YouTube', script: 'content/youtube-captions.js', cc: 'Turn on captions on the video (the <b>CC</b> button, or press <b>c</b>). Videos without captions need the <b>Tab audio + mic</b> source.' },
+};
+
+function captionSite(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:' && u.hostname === 'meet.google.com') return 'meet';
+    if (u.protocol === 'https:' && /^(www|m)\.youtube\.com$/.test(u.hostname) && (u.pathname === '/watch' || u.pathname.startsWith('/live/'))) return 'youtube';
+  } catch {}
+  return null;
+}
+
 function meetingKey(url) {
   try {
     const u = new URL(url);
+    if (captionSite(url) === 'youtube') {
+      const v = u.searchParams.get('v') || u.pathname.split('/')[2];
+      if (v) return 'yt:' + v;
+    }
     if (u.hostname === 'meet.google.com') {
       const code = u.pathname.split('/').filter(Boolean)[0];
       if (code && /^[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}$/i.test(code)) return 'meet:' + code;
@@ -210,8 +229,8 @@ async function syncToActiveTab() {
   const tab = await activeTab();
   showTarget(POPOUT && boundTabId ? tab : null);
   const key = tab?.url ? meetingKey(tab.url) : null;
-  // Switch notes only when moving to a meeting; other tabs keep showing the current notes.
-  if (key?.startsWith('meet:')) await loadSession(key);
+  // Switch notes only when moving to a meeting or video; other tabs keep showing the current notes.
+  if (key?.startsWith('meet:') || key?.startsWith('yt:')) await loadSession(key);
   else if (!sessionKey) await loadSession('default');
 }
 
@@ -289,9 +308,9 @@ function renderInfo() {
   el.pillState.classList.toggle('live', on && !busy);
   el.pillState.classList.toggle('busy', busy);
   const kind = capture?.kind || el.source.value;
-  el.pillSource.textContent = kind === 'audio' ? `Tab audio${settings.includeMic ? ' + mic' : ''} · ${sttConfig(settings).model}` : 'Meet captions';
+  el.pillSource.textContent = kind === 'audio' ? `Tab audio${settings.includeMic ? ' + mic' : ''} · ${sttConfig(settings).model}` : `${CAPTION_SITES[capture?.site]?.name || 'Meet / YouTube'} captions`;
   el.pillModel.textContent = modelLabel(settings);
-  el.pillStyle.textContent = `${settings.updateStyle === 'rewrite' ? 'Rewrite' : 'Append'} · every ${settings.updateSeconds}s`;
+  el.pillStyle.textContent = `${settings.updateStyle === 'rewrite' ? 'Append · rewrite at Stop' : 'Append'} · every ${settings.updateSeconds}s`;
 }
 
 let renderTimer;
@@ -346,11 +365,12 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type === 'mvn-caption') upsertEntry(msg);
   if (msg.type === 'mvn-caption-status') {
     if (msg.status === 'no-captions') {
-      banner('Waiting for captions. Turn on captions in Meet (the <b>CC</b> button, or press <b>c</b>).');
-      setStatus('Waiting for Meet captions…');
+      const site = CAPTION_SITES[capture.site];
+      banner('Waiting for captions. ' + site.cc);
+      setStatus(`Waiting for ${site.name} captions…`);
     } else {
       banner('');
-      setStatus('Listening to Meet captions.');
+      setStatus(`Listening to ${CAPTION_SITES[capture.site].name} captions.`);
     }
   }
 });
@@ -405,27 +425,11 @@ async function runUpdate({ force = false } = {}) {
     newTranscript: batch.text,
   };
   try {
-    if (settings.updateStyle === 'rewrite') {
-      const reply = await complete({
-        ...rewritePrompt(args), settings, effort: 'low',
-        onDelta: (t) => setWorking(true, `✎ rewriting… ${t.length} chars`),
-      });
-      if (el.notes.value !== before) {
-        setStatus('You were editing, so this update was skipped. It will retry shortly.');
-        lastUpdateAt = 0;
-        return;
-      }
-      if (reply.trim()) {
-        pushUndo();
-        el.notes.value = reply.trim() + '\n';
-        flashNotes();
-      }
-    } else {
-      // Stream new lines straight into the bottom of the notes as the model writes them.
-      const live = liveAppender();
-      const reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update });
-      live.finish(isNothing(reply) ? '' : reply.trim());
-    }
+    // Live notes always append, so they never fight the user's typing. 'rewrite' runs once at Stop (finalRewrite).
+    // Stream new lines straight into the bottom of the notes as the model writes them.
+    const live = liveAppender();
+    const reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update });
+    live.finish(isNothing(reply) ? '' : reply.trim());
     batch.marks.forEach(([e, len]) => (e.sent = len));
     banner('');
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
@@ -510,11 +514,16 @@ setInterval(() => {
   if (collectNew().chars >= Math.max(1, settings.minNewChars)) runUpdate();
 }, 1000);
 
-async function refine(instruction) {
+const FINAL_REWRITE =
+  'The meeting has ended. Rewrite these notes into a clean final version: merge duplicate points, group them under ' +
+  'clear topic headings in a sensible order, and fix anything the transcript shows was misheard. Keep every fact, ' +
+  'decision and action item, and keep anything I wrote by hand.';
+
+async function refine(instruction, { label = 'refining', done = 'Notes refined. Use ↶ to undo.', keepInput = false } = {}) {
   instruction = instruction.trim();
   if (!instruction || busy) return;
   busy = true;
-  setWorking(true, '✎ refining…');
+  setWorking(true, `✎ ${label}…`);
   el.notes.readOnly = true;
   el.refineBtn.disabled = true;
   try {
@@ -528,17 +537,17 @@ async function refine(instruction) {
       }),
       settings,
       effort: 'medium',
-      onDelta: (t) => setWorking(true, `✎ refining… ${t.length} chars`),
+      onDelta: (t) => setWorking(true, `✎ ${label}… ${t.length} chars`),
     });
     if (!reply.trim()) throw new Error('The model returned an empty reply.');
     pushUndo();
     el.notes.value = reply.trim() + '\n';
-    el.refineInput.value = '';
+    if (!keepInput) el.refineInput.value = '';
     flashNotes();
     refreshPreview();
     scheduleSave();
     banner('');
-    setStatus('Notes refined. Use ↶ to undo.');
+    setStatus(done);
   } catch (e) {
     showError(e);
   } finally {
@@ -551,12 +560,12 @@ async function refine(instruction) {
 
 // ---------- capture ----------
 
-async function sendToTab(tabId, msg) {
+async function sendToTab(tabId, msg, site = capture?.site || 'meet') {
   try {
     return await chrome.tabs.sendMessage(tabId, msg);
   } catch {
-    // Meet was open before the extension was installed or reloaded: inject the reader now.
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content/meet-captions.js'] });
+    // The page was open before the extension was installed or reloaded: inject the reader now.
+    await chrome.scripting.executeScript({ target: { tabId }, files: [CAPTION_SITES[site].script] });
     return await chrome.tabs.sendMessage(tabId, msg);
   }
 }
@@ -577,16 +586,18 @@ async function start() {
   await loadSession(tab.url ? meetingKey(tab.url) : sessionKey || 'default');
 
   if (kind === 'captions') {
-    if (!tab.url || !tab.url.startsWith('https://meet.google.com/')) {
-      return banner('Open your Google Meet tab first (or switch the source to <b>Tab audio + mic</b> for other sites).');
+    const site = captionSite(tab.url);
+    if (!site) {
+      return banner('Open a Google Meet call or a YouTube video first (or switch the source to <b>Tab audio + mic</b> for other sites).');
     }
-    capture = { kind, tabId: tab.id }; // set first so the reader's first status message is accepted
-    setStatus('Starting… turning on Meet captions.');
+    const name = CAPTION_SITES[site].name;
+    capture = { kind, site, key: meetingKey(tab.url), tabId: tab.id }; // set first so the reader's first status message is accepted
+    setStatus(`Starting… turning on ${name} captions.`);
     try {
-      await sendToTab(tab.id, { type: 'mvn-start' });
+      await sendToTab(tab.id, { type: 'mvn-start' }, site);
     } catch (e) {
       capture = null;
-      return showError(new Error(`Could not connect to the Meet tab: ${e.message}. Reload the Meet tab and try again.`));
+      return showError(new Error(`Could not connect to the ${name} tab: ${e.message}. Reload the ${name} tab and try again.`));
     }
   } else {
     const stt = sttConfig(settings);
@@ -623,7 +634,7 @@ async function handOff() {
   const c = capture;
   capture = null;
   renderCaptureState();
-  if (c?.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }).catch(() => {});
+  if (c?.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }, c.site).catch(() => {});
   if (c?.kind === 'audio') await c.transcriber.stop();
 }
 
@@ -632,11 +643,15 @@ async function stop() {
   capture = null;
   renderCaptureState();
   if (!c) return;
-  if (c.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }).catch(() => {});
+  if (c.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }, c.site).catch(() => {});
   if (c.kind === 'audio') await c.transcriber.stop();
   setStatus('Stopped. Writing the last notes…');
   await new Promise((r) => setTimeout(r, 300));
   await runUpdate({ force: true });
+  if (settings.updateStyle === 'rewrite' && el.notes.value.trim()) {
+    setStatus('Stopped. Rewriting into clean notes…');
+    await refine(FINAL_REWRITE, { label: 'rewriting', done: 'Notes rewritten. Use ↶ to get the live notes back.', keepInput: true });
+  }
   await saveSession();
 }
 
@@ -730,6 +745,9 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url && !capture && (!POPOUT || tabId === boundTabId)) syncToActiveTab();
   if (capture && tabId === capture.tabId && info.status === 'loading' && capture.kind === 'captions') {
     // The meeting page reloaded or navigated away.
+    stop();
+  } else if (capture && tabId === capture.tabId && info.url && capture.kind === 'captions' && meetingKey(info.url) !== capture.key) {
+    // YouTube changes videos without reloading the page.
     stop();
   }
 });

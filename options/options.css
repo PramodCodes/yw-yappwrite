@@ -25,3 +25,25 @@ button.primary { background:var(--accent); border-color:var(--accent); color:#ff
 @media (prefers-color-scheme: dark) { .hint.error { color: #f2b8b5; } }
 .hint.recommend { background: #e6f4ea; color: #0d652d; padding: 6px 8px; border-radius: 6px; }
 @media (prefers-color-scheme: dark) { .hint.recommend { background: #1e3a2a; color: #a8dab5; } }
+.recs { margin: -4px 0 12px; font-size: 12.5px; color: var(--muted); }
+.recs .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.recs button { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; }
+.recs button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; cursor: pointer; font-weight: 400; }
+.card input { width: auto; display: inline; margin: 0 6px 0 0; }
+.card .muted { display: block; font-size: 12.5px; margin-top: 4px; }
+.card:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #e6f4ea; color: #0d652d; }
+@media (prefers-color-scheme: dark) { .tag { background: #1e3a2a; color: #a8dab5; } }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 4px 0 12px; }
+.seg label { margin: 0; padding: 6px 14px; cursor: pointer; font-weight: 500; }
+.seg label + label { border-left: 1px solid var(--line); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.seg label:has(input:checked) { background: var(--accent); color: #fff; }
+#audioSettings { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.quality { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 6px 0 12px; font-size: 13px; }
+.quality .stars { color: #e8a200; letter-spacing: 1px; }
+.quality .warn { color: #b06000; }
