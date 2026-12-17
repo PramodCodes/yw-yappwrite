@@ -80,7 +80,13 @@
       <h2>Tab audio + mic source</h2>
       <p class="muted">Only used when the side panel source is “Tab audio + mic”. Works on any site (Meet, Zoom or Teams in the browser, YouTube). The default “Meet captions” source needs none of this.</p>
       <label>Speech-to-text provider <select id="sttProvider"></select></label>
-      <div class="group" data-stt="groq"><label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" /></label></div>
+      <div class="group" data-stt="groq"><label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" /></label>
+        <p class="hint">Whisper on Groq: fast and cheap, sends 15-second clips. Get a key at console.groq.com.</p></div>
+      <div class="group" data-stt="deepgram"><label>Deepgram API key <input id="deepgramKey" type="password" /></label>
+        <p class="hint">Streams audio live: words show up as they are spoken, and notes can start within a second or two of a sentence ending. Get a key at console.deepgram.com.</p></div>
+      <div class="group" data-stt="assemblyai"><label>AssemblyAI API key <input id="assemblyaiKey" type="password" /></label>
+        <p class="hint">Streams audio live. <b>assemblyai-stt-3-7-realtime</b> is the newest model for meetings and lectures; <b>universal-streaming-*</b> are the older, cheaper Universal-Streaming models. Get a key at assemblyai.com/dashboard.</p></div>
+      <div class="group" data-stt-streaming><label class="check"><input id="sttSpeakers" type="checkbox" /> Label speakers (Speaker 1, Speaker 2…)</label></div>
       <div class="group" data-stt="openai"><p class="hint">Uses the OpenAI key from above (enter it even if your notes use another provider).</p>
         <label>OpenAI API key <input id="openaiKey2" type="password" placeholder="sk-…" /></label></div>
       <div class="group" data-stt="custom">
@@ -100,7 +106,7 @@
       <input type="hidden" id="sttModel" />
       <label>Language (optional, e.g. en, hi) <input id="sttLanguage" maxlength="5" /></label>
       <div class="two">
-        <label>Clip length (seconds) <input id="chunkSeconds" type="number" min="5" max="60" /></label>
+        <label data-stt-clips>Clip length (seconds) <input id="chunkSeconds" type="number" min="5" max="60" /></label>
         <label class="check"><input id="includeMic" type="checkbox" /> Include my microphone (your own voice)</label>
       </div>
       <p class="hint">Use headphones with the mic on, or others' voices are picked up twice.</p>

@@ -2,6 +2,7 @@ import { loadSettings, modelLabel, sttConfig } from '../lib/settings.js';
 import { complete } from '../lib/llm.js';
 import { appendPrompt, rewritePrompt, refinePrompt, isNothing } from '../lib/prompts.js';
 import { AudioTranscriber } from '../lib/audio.js';
+import { StreamingTranscriber } from '../lib/stream-stt.js';
 import { renderMarkdown } from '../lib/markdown.js';
 
 const $ = (id) => document.getElementById(id);
@@ -588,12 +589,15 @@ async function start() {
       return showError(new Error(`Could not connect to the Meet tab: ${e.message}. Reload the Meet tab and try again.`));
     }
   } else {
-    const transcriber = new AudioTranscriber({
+    const stt = sttConfig(settings);
+    const Transcriber = stt.streaming ? StreamingTranscriber : AudioTranscriber;
+    const transcriber = new Transcriber({
       tabId: tab.id,
-      stt: sttConfig(settings),
+      stt,
       includeMic: settings.includeMic,
       chunkSeconds: settings.chunkSeconds,
       onText: (text) => upsertEntry({ id: 'a' + Date.now().toString(36), speaker: 'Audio', text, final: true }),
+      onEntry: upsertEntry, // streaming: live partial words, then the settled turn
       onStatus: (s) => {
         if (s === 'mic-denied') {
           banner('Capturing the tab only: your own voice is not included because the microphone is blocked. <button data-act="mic">Allow microphone</button>');

@@ -17,6 +17,7 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 | OpenAI | API key. Type any chat model name. |
 | Google Gemini | API key from aistudio.google.com. |
 | OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
+| Speech-to-text (Tab audio source only) | Deepgram key (console.deepgram.com), AssemblyAI key (assemblyai.com/dashboard), Groq key (console.groq.com), or OpenAI key. |
 | OpenAI-compatible | Base URL + key: Groq, Together, LM Studio (`http://localhost:1234/v1`), vLLM, llama.cpp. |
 | Local: Ollama | Ollama running locally. Start it with `OLLAMA_ORIGINS=chrome-extension://* ollama serve` so it accepts the extension (on Windows set `OLLAMA_ORIGINS` as an environment variable and restart Ollama). |
 
@@ -41,7 +42,9 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 ## Two ways to hear the meeting
 
 - **Meet captions (default, free):** uses Meet's own live captions, so you get speaker names for everyone including you. No speech-to-text costs. Captions must be available in your Meet language.
-- **Tab audio + mic (Whisper):** records the tab's audio plus your microphone in 15-second clips and sends them to a speech-to-text API (OpenAI, Groq, or a local Whisper server). Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
+- **Tab audio + mic:** captures the tab's audio plus your microphone and sends it to the speech-to-text service you pick in Settings:
+  - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
+  - **Groq Whisper**, **OpenAI**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
 
 ## Privacy
 

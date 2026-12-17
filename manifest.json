@@ -11,6 +11,9 @@
     "https://api.openai.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://api.groq.com/*",
+    "https://api.deepgram.com/*",
+    "https://token.assemblyai.com/*",
+    "https://streaming.assemblyai.com/*",
     "https://openrouter.ai/*",
     "http://localhost/*",
     "http://127.0.0.1/*"

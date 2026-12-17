@@ -12,6 +12,9 @@ function showGroups() {
   document.querySelectorAll('[data-provider]').forEach((g) => g.classList.toggle('show', g.dataset.provider === p));
   const s = $('sttProvider').value;
   document.querySelectorAll('[data-stt]').forEach((g) => g.classList.toggle('show', g.dataset.stt === s));
+  const streaming = !!STT_PROVIDERS[s].streaming;
+  document.querySelectorAll('[data-stt-streaming]').forEach((g) => g.classList.toggle('show', streaming));
+  document.querySelectorAll('[data-stt-clips]').forEach((g) => g.classList.toggle('hidden', streaming));
   $('sttModel').placeholder = STT_PROVIDERS[s].defaultModel;
 }
 
@@ -184,7 +187,7 @@ $('sttProvider').addEventListener('change', () => {
 for (const id of ['anthropicKey', 'openaiKey', 'geminiKey', 'openrouterKey', 'compatUrl', 'compatKey', 'ollamaUrl']) {
   $(id).addEventListener('input', () => chatPicker.loadSoon());
 }
-for (const id of ['openaiKey', 'openaiKey2', 'groqKey', 'sttCustomUrl', 'sttCustomKey']) {
+for (const id of ['openaiKey', 'openaiKey2', 'groqKey', 'deepgramKey', 'assemblyaiKey', 'sttCustomUrl', 'sttCustomKey']) {
   $(id).addEventListener('input', () => sttPicker.loadSoon());
 }
 
