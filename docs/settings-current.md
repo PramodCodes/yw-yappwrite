@@ -1,0 +1,89 @@
+# Settings page: current state and planned changes
+
+A snapshot of the settings page (`options/options.html`, `options/options.js`) as of v0.2.0, written before the redesign so the old behaviour stays on record.
+
+All settings are stored as one object under the key `settings` in `chrome.storage.local`. Defaults and the provider lists live in `lib/settings.js`. `loadSettings()` merges saved values over `DEFAULTS`. It also migrates the slow v0.1 timing defaults (20 s / 120 chars) to the current ones.
+
+## How the pieces fit
+
+```
+source (side panel dropdown, not on this page)
+ ├─ "captions" → content/meet-captions.js reads Google Meet captions ─┐
+ └─ "audio"    → lib/audio.js records tab (+ mic), sends clips to STT ─┤
+                                                                       ▼
+                                                              transcript in side panel
+                                                                       ▼
+                         notes LLM (section 1) on a timer (section 2) → notes
+```
+
+The LLM runs for both sources. Section 3 (speech-to-text) is only used when the source is "audio".
+
+## Section 1: AI model for notes
+
+| Field | Storage key | Default | Read by |
+|---|---|---|---|
+| Provider | `provider` | `anthropic` | `lib/llm.js` (request building), `sidepanel.js` (info pill) |
+| Anthropic API key | `anthropicKey` | empty | `lib/llm.js` |
+| OpenAI API key | `openaiKey` | empty | `lib/llm.js`; also used for OpenAI STT via `sttConfig()` |
+| Gemini API key | `geminiKey` | empty | `lib/llm.js` |
+| OpenRouter API key | `openrouterKey` | empty | `lib/llm.js` |
+| OpenAI-compatible base URL | `compatUrl` | `http://localhost:1234/v1` | `lib/llm.js` |
+| OpenAI-compatible key | `compatKey` | empty | `lib/llm.js` |
+| Ollama URL | `ollamaUrl` | `http://localhost:11434` | `lib/llm.js` |
+| Model (one per provider) | `anthropicModel`, `openaiModel`, `geminiModel`, `openrouterModel`, `compatModel`, `ollamaModel` | `claude-opus-5-5`, `gpt-5-mini`, `gemini-2.5-flash`, empty, empty, `llama3.2` | `lib/llm.js` via `currentModel()` |
+
+- Only the key/URL fields for the chosen provider are shown.
+- The model picker loads the list live from the provider (`listModels()` in `lib/llm.js`). ↻ reloads it, a search box appears at 25+ models, and "Other…" lets you type a name. For Ollama, a saved model that isn't installed is replaced with the first installed one.
+- **Test model** saves the settings, then sends a short "say hello" request (`complete()`, effort `low`) and shows ✓ or ✗.
+
+## Section 2: Live notes
+
+| Field | Storage key | Default | Read by |
+|---|---|---|---|
+| How notes update | `updateStyle` | `append` | `sidepanel.js` `runUpdate()`: `append` streams new lines to the bottom (`appendPrompt`); `rewrite` regenerates the whole page (`rewritePrompt`) and skips the update if you typed meanwhile |
+| Update every (seconds) | `updateSeconds` | `6` (min 2) | `sidepanel.js` 1-second timer |
+| …once this many new characters | `minNewChars` | `40` (min 1) | `sidepanel.js` 1-second timer |
+| Standing instructions | `standingInstructions` | empty | `sidepanel.js` → `lib/prompts.js` `contextBlock()`, added to append, rewrite and refine prompts |
+
+An update runs only when **both** are true: `updateSeconds` have passed since the last update, **and** at least `minNewChars` new transcript characters have arrived.
+
+## Section 3: Tab audio + mic source
+
+Used only when the side panel source is "Tab audio + mic".
+
+| Field | Storage key | Default | Read by |
+|---|---|---|---|
+| Speech-to-text provider | `sttProvider` | `openai` | `lib/settings.js` `sttConfig()` |
+| Groq API key | `groqKey` | empty | `sttConfig()`, `lib/llm.js` (STT model list) |
+| OpenAI API key (copy) | `openaiKey` (same key as section 1; field `openaiKey2` is kept in sync) | empty | `sttConfig()` |
+| Custom STT base URL | `sttCustomUrl` | `http://localhost:8000/v1` | `sttConfig()`, `lib/llm.js` |
+| Custom STT key | `sttCustomKey` | empty | `sttConfig()`, `lib/llm.js` |
+| STT model | `sttModel` | empty → provider default (`gpt-4o-mini-transcribe`, `whisper-large-v3-turbo`, `Systran/faster-whisper-small`) | `sttConfig()` |
+| Language | `sttLanguage` | empty (auto) | `sttConfig()` |
+| Clip length (seconds) | `chunkSeconds` | `15` (clamped 5–60) | `lib/audio.js` |
+| Include my microphone | `includeMic` | `true` | `lib/audio.js`, `sidepanel.js` |
+
+## Not on this page
+
+| Setting | Storage key | Default | Where it's set |
+|---|---|---|---|
+| Source | `source` | `captions` | Side panel dropdown (`captions` or `audio`) |
+
+## Save and permissions
+
+**Save** writes everything with `saveSettings()`. If the provider is `compat` or `ollama`, or the STT provider is `custom`, Chrome is first asked for host permission on that URL's origin. If you refuse, the settings still save, but calls to that URL fail. The ↻ buttons and Test model ask for the same permission.
+
+## Known overlaps (input for the redesign)
+
+- The OpenAI key appears in sections 1 and 3. A Groq key may be needed twice: once as the STT key, and again under "OpenAI-compatible" if you also want Groq for notes.
+- `updateSeconds` and `minNewChars` both gate updates. In audio mode, `chunkSeconds` limits how often text arrives anyway, so "every 6 s" is misleading there.
+- The source switch is in the side panel, but its settings are here.
+- The page still says "Meet Voice Notes".
+
+## Planned changes (decided by pk, 2026-12-17)
+
+1. **Keep the Append / Rewrite choice, but rewrite only at Stop.** During a session, notes always append. If Rewrite is chosen, one full rewrite runs when you press Stop.
+2. **Speed preset with recommended models.** Replace the separate timing numbers with a speed preset. When you pick a preset, the page shows models recommended for that speed.
+3. **Keep standing instructions as they are** for now. What to do with them is still open.
+
+Other ideas discussed but not yet decided: an Auto source (captions on Meet, tab audio elsewhere), entering each key once, Lecture/Meeting profiles, and Obsidian export settings.
