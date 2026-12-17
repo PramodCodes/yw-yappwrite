@@ -29,7 +29,8 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 3. Press **Start**. With the default source, the extension turns on Meet captions and reads them.
 4. A couple of seconds after someone finishes a sentence, the AI starts writing and the new notes stream in word by word at the bottom (at most one update every 6 seconds, configurable). The bar under Start always shows what's running: listening state, source, provider and model, and update style; click it to change them. The 🎙 line shows what's being heard right now. Type in the notes freely: in the default **Append** mode, the AI never rewrites what's already there.
 5. To change the notes, type an instruction under the notes (e.g. "group by topic", "translate to Hindi", "add a decisions section") or use a quick button. **↶** undoes the last AI change.
-6. **Preview** renders the Markdown; ⧉ copies; ⤓ downloads a `.md` file. Notes are saved per meeting link and come back if you reopen the panel.
+6. **Pop out (⇱, top right):** moves the notes into their own window so you can maximize or full-screen the video. The window keeps following the tab you were on, keeps listening if you were already listening, stays open when you switch tabs or close the side panel, and opens again at the same size and place. Shift+click opens it as a tab instead (drag that tab out to make it a window). While the window is open, the side panel just points to it; close the window to bring the notes back to the side panel.
+7. **Preview** renders the Markdown; ⧉ copies; ⤓ downloads a `.md` file. Notes are saved per meeting link and come back if you reopen the panel.
 
 ## Speed tips
 
@@ -49,5 +50,6 @@ API keys and notes are kept in this browser only (`chrome.storage.local`). Trans
 ## Known limits
 
 - Google changes Meet's page often; if captions stop being picked up, the caption reader (`content/meet-captions.js`) needs its selectors updated.
-- Closing the side panel stops listening (the panel does the work).
+- Closing the side panel stops listening (the panel does the work). Pop the notes out (⇱) to keep listening without the panel.
+- Chrome doesn't let extensions keep a window always on top, so the pop-out window goes behind a full-screen video; put it on a second screen or beside a maximized window.
 - Tab audio capture starts only after you click the extension icon on that tab (a Chrome rule).

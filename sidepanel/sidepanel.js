@@ -13,8 +13,16 @@ const el = {
   editTab: $('editTab'), previewTab: $('previewTab'), working: $('working'), undoBtn: $('undoBtn'), copyBtn: $('copyBtn'),
   downloadBtn: $('downloadBtn'), clearBtn: $('clearBtn'), refineForm: $('refineForm'), refineInput: $('refineInput'),
   refineBtn: $('refineBtn'), transcript: $('transcript'), transcriptCount: $('transcriptCount'), status: $('status'),
-  settingsBtn: $('settingsBtn'),
+  settingsBtn: $('settingsBtn'), popoutBtn: $('popoutBtn'), target: $('target'),
 };
+
+// The same page runs in Chrome's side panel and, popped out, in its own window or tab
+// (sidepanel.html?popout=1&tab=<id>). Popped out, it stays tied to the tab it was opened for.
+const params = new URLSearchParams(location.search);
+const POPOUT = params.has('popout');
+let boundTabId = Number(params.get('tab')) || null;
+// A side panel opened while the pop-out window exists only points to it, and saves nothing.
+let passive = false;
 
 const STABLE_MS = 1500; // a caption that hasn't changed for this long is treated as settled
 const LONG_PARTIAL = 120; // send part of a long, still-running caption once it gets this long
@@ -49,7 +57,7 @@ function scheduleSave() {
   saveTimer = setTimeout(saveSession, 700);
 }
 async function saveSession() {
-  if (!sessionKey) return;
+  if (!sessionKey || passive) return;
   await chrome.storage.local.set({
     ['session:' + sessionKey]: {
       notes: el.notes.value,
@@ -78,13 +86,128 @@ async function loadSession(key) {
 }
 
 async function activeTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab;
+  if (!POPOUT) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab;
+  }
+  if (boundTabId) {
+    try {
+      return await chrome.tabs.get(boundTabId);
+    } catch {
+      boundTabId = null; // that tab was closed
+    }
+  }
+  // No tab yet: use the tab in front in the last browser window you used.
+  const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  if (!win) return null;
+  const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
+  return tab || null;
+}
+
+function showTarget(tab) {
+  if (!POPOUT) return;
+  const title = tab ? tab.title || tab.url || 'the tab you popped out from' : 'no tab yet';
+  el.target.textContent = tab ? `↳ ${title}` : '↳ Start uses the tab in front';
+  el.target.title = tab ? `Notes follow this tab: ${tab.url || title}` : '';
+  document.title = `Notes · ${tab ? title : 'Meet Voice Notes'}`;
+}
+
+// ---------- pop-out window ----------
+
+const POPOUT_PATH = chrome.runtime.getURL('sidepanel/sidepanel.html');
+
+async function findPopout() {
+  if (!chrome.runtime.getContexts) return null;
+  const ctx = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []);
+  return ctx.find((c) => c.documentUrl?.startsWith(POPOUT_PATH + '?') && c.documentUrl.includes('popout=1')) || null;
+}
+
+async function focusPopout(ctx) {
+  if (ctx.windowId >= 0) await chrome.windows.update(ctx.windowId, { focused: true, state: 'normal' }).catch(() => {});
+  if (ctx.tabId >= 0) await chrome.tabs.update(ctx.tabId, { active: true }).catch(() => {});
+}
+
+function closePanel() {
+  if (POPOUT) return;
+  // chrome.sidePanel.close exists from Chrome 141; window.close() works in older versions.
+  chrome.windows.getCurrent().then((w) => chrome.sidePanel.close?.({ windowId: w.id })).catch(() => {});
+  setTimeout(() => window.close(), 50);
+}
+
+/** Moves the notes (and a running capture) into their own window, or a tab with Shift. */
+async function popOut(asTab) {
+  const existing = await findPopout();
+  if (existing) {
+    await focusPopout(existing);
+    return closePanel();
+  }
+  const tab = capture ? await chrome.tabs.get(capture.tabId).catch(() => null) : await activeTab();
+  const running = capture?.kind;
+  if (capture) await handOff();
+  await saveSession();
+  passive = true; // the new window owns the notes from here
+
+  const q = new URLSearchParams({ popout: '1' });
+  if (tab?.id) q.set('tab', tab.id);
+  if (running) q.set('autostart', running);
+  if (asTab) q.set('as', 'tab');
+  const url = POPOUT_PATH + '?' + q;
+  if (asTab) {
+    await chrome.tabs.create({ url, windowId: tab?.windowId, index: tab ? tab.index + 1 : undefined });
+  } else {
+    const { popoutBounds: b } = await chrome.storage.local.get('popoutBounds');
+    await chrome.windows.create({
+      url, type: 'popup', focused: true,
+      width: b?.width || 440, height: b?.height || 780,
+      ...(b ? { left: b.left, top: b.top } : {}),
+    });
+  }
+  closePanel();
+}
+
+async function checkPopout() {
+  if (POPOUT) return;
+  const ctx = await findPopout();
+  if (ctx && !passive) {
+    await saveSession();
+    passive = true;
+    if (capture) await handOff();
+    banner('Your notes are open in their own window. <button data-act="popout">Show it</button>', 'warn');
+    el.startBtn.disabled = true;
+  } else if (!ctx && passive) {
+    // The window was closed: this panel takes the notes back.
+    passive = false;
+    el.startBtn.disabled = false;
+    banner('');
+    sessionKey = null;
+    await syncToActiveTab();
+  }
+}
+
+// Remember where the pop-out window sits and how big it is, for next time.
+if (POPOUT && params.get('as') !== 'tab') {
+  let boundsTimer;
+  const saveBounds = () => {
+    clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(() => chrome.storage.local.set({
+      popoutBounds: { left: window.screenX, top: window.screenY, width: window.outerWidth, height: window.outerHeight },
+    }), 400);
+  };
+  window.addEventListener('resize', saveBounds);
+  setInterval(() => {
+    // There is no move event; check the position now and then.
+    if (window.screenX !== saveBounds.x || window.screenY !== saveBounds.y) {
+      if (saveBounds.x !== undefined) saveBounds();
+      saveBounds.x = window.screenX;
+      saveBounds.y = window.screenY;
+    }
+  }, 2000);
 }
 
 async function syncToActiveTab() {
   if (capture) return; // keep notes tied to the tab being captured
   const tab = await activeTab();
+  showTarget(POPOUT && boundTabId ? tab : null);
   const key = tab?.url ? meetingKey(tab.url) : null;
   // Switch notes only when moving to a meeting; other tabs keep showing the current notes.
   if (key?.startsWith('meet:')) await loadSession(key);
@@ -119,6 +242,7 @@ el.banner.addEventListener('click', (ev) => {
   if (act === 'settings') chrome.runtime.openOptionsPage();
   if (act === 'mic') chrome.tabs.create({ url: chrome.runtime.getURL('permission/mic.html') });
   if (act === 'dismiss') banner('');
+  if (act === 'popout') findPopout().then((c) => c && focusPopout(c).then(closePanel));
 });
 
 function setWorking(on, label = '✎ writing…') {
@@ -437,9 +561,17 @@ async function sendToTab(tabId, msg) {
 }
 
 async function start() {
+  await checkPopout();
+  if (passive) return;
   banner('');
   const tab = await activeTab();
   if (!tab) return showError(new Error('No active tab.'));
+  if (POPOUT) {
+    boundTabId = tab.id;
+    showTarget(tab);
+    params.set('tab', tab.id);
+    history.replaceState(null, '', location.pathname + '?' + params);
+  }
   const kind = el.source.value;
   await loadSession(tab.url ? meetingKey(tab.url) : sessionKey || 'default');
 
@@ -482,6 +614,15 @@ async function start() {
   renderCaptureState();
 }
 
+/** Stops listening without writing final notes, so another window can carry on from here. */
+async function handOff() {
+  const c = capture;
+  capture = null;
+  renderCaptureState();
+  if (c?.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }).catch(() => {});
+  if (c?.kind === 'audio') await c.transcriber.stop();
+}
+
 async function stop() {
   const c = capture;
   capture = null;
@@ -500,6 +641,7 @@ async function stop() {
 el.startBtn.addEventListener('click', () => (capture ? stop() : start()));
 el.updateNowBtn.addEventListener('click', () => runUpdate({ force: true }));
 el.settingsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
+el.popoutBtn.addEventListener('click', (ev) => popOut(ev.shiftKey));
 el.infobar.addEventListener('click', () => chrome.runtime.openOptionsPage());
 el.notes.addEventListener('input', () => scheduleSave());
 el.context.addEventListener('input', () => scheduleSave());
@@ -576,9 +718,12 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   renderInfo();
 });
 
-chrome.tabs.onActivated.addListener(() => syncToActiveTab());
+chrome.tabs.onActivated.addListener(() => {
+  if (!POPOUT) syncToActiveTab();
+});
 chrome.tabs.onUpdated.addListener((tabId, info) => {
-  if (info.url && !capture) syncToActiveTab();
+  if (POPOUT && tabId === boundTabId && (info.title || info.url)) chrome.tabs.get(tabId).then(showTarget).catch(() => {});
+  if (info.url && !capture && (!POPOUT || tabId === boundTabId)) syncToActiveTab();
   if (capture && tabId === capture.tabId && info.status === 'loading' && capture.kind === 'captions') {
     // The meeting page reloaded or navigated away.
     stop();
@@ -586,6 +731,17 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   if (capture && tabId === capture.tabId) stop();
+  if (POPOUT && tabId === boundTabId) {
+    boundTabId = null;
+    showTarget(null);
+  }
+  if (!POPOUT) setTimeout(checkPopout, 300); // the pop-out window may have been closed
+});
+chrome.windows.onRemoved.addListener(() => {
+  if (!POPOUT) setTimeout(checkPopout, 300);
+});
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'mvn-popout-opened' && !POPOUT) checkPopout();
 });
 window.addEventListener('pagehide', () => saveSession());
 
@@ -594,10 +750,25 @@ window.addEventListener('pagehide', () => saveSession());
 (async () => {
   settings = await loadSettings();
   el.source.value = settings.source;
+  if (POPOUT) {
+    document.body.classList.add('popout');
+    el.popoutBtn.classList.add('hidden');
+    el.target.classList.remove('hidden');
+    chrome.runtime.sendMessage({ type: 'mvn-popout-opened' }).catch(() => {});
+  }
   renderInfo();
+  await checkPopout();
   await syncToActiveTab();
+  const auto = params.get('autostart');
+  if (POPOUT && auto) {
+    // Carry on listening where the side panel left off.
+    el.source.value = auto;
+    params.delete('autostart'); // a reload should not start listening again by itself
+    history.replaceState(null, '', location.pathname + '?' + params);
+    await start();
+  }
   const key = settings[settings.provider + 'Key'];
-  if (settings.provider !== 'ollama' && settings.provider !== 'compat' && !key) {
+  if (!passive && settings.provider !== 'ollama' && settings.provider !== 'compat' && !key) {
     banner('Pick your AI model and add an API key (or use local Ollama) to start. <button data-act="settings">Open settings</button>');
   }
 })();
