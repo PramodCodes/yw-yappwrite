@@ -17,6 +17,8 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 | OpenAI | API key. Type any chat model name. |
 | Google Gemini | API key from aistudio.google.com. |
 | OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
+| Speech-to-text (Tab audio source only) | Deepgram key (console.deepgram.com), AssemblyAI key (assemblyai.com/dashboard), Groq key (console.groq.com), or OpenAI key. |
+| LiteLLM proxy | Your [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) URL (default `http://localhost:4000`) and a virtual or master key. The model list shows the model names from your proxy config. It can also handle speech-to-text through its `/audio/transcriptions` route. |
 | OpenAI-compatible | Base URL + key: Groq, Together, LM Studio (`http://localhost:1234/v1`), vLLM, llama.cpp. |
 | Local: Ollama | Ollama running locally. Start it with `OLLAMA_ORIGINS=chrome-extension://* ollama serve` so it accepts the extension (on Windows set `OLLAMA_ORIGINS` as an environment variable and restart Ollama). |
 
@@ -29,7 +31,8 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 3. Press **Start**. With the default source, the extension turns on Meet captions and reads them.
 4. A couple of seconds after someone finishes a sentence, the AI starts writing and the new notes stream in word by word at the bottom (at most one update every 6 seconds, configurable). The bar under Start always shows what's running: listening state, source, provider and model, and update style; click it to change them. The 🎙 line shows what's being heard right now. Type in the notes freely: in the default **Append** mode, the AI never rewrites what's already there.
 5. To change the notes, type an instruction under the notes (e.g. "group by topic", "translate to Hindi", "add a decisions section") or use a quick button. **↶** undoes the last AI change.
-6. **Preview** renders the Markdown; ⧉ copies; ⤓ downloads a `.md` file. Notes are saved per meeting link and come back if you reopen the panel.
+6. **Pop out (⇱, top right):** moves the notes into their own window so you can maximize or full-screen the video. The window keeps following the tab you were on, keeps listening if you were already listening, stays open when you switch tabs or close the side panel, and opens again at the same size and place. Shift+click opens it as a tab instead (drag that tab out to make it a window). While the window is open, the side panel just points to it; close the window to bring the notes back to the side panel.
+7. **Preview** renders the Markdown; ⧉ copies; ⤓ downloads a `.md` file. Notes are saved per meeting link and come back if you reopen the panel.
 
 ## Speed tips
 
@@ -39,8 +42,12 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 
 ## Two ways to hear the meeting
 
+> **Recommended for audio transcription: Deepgram, AssemblyAI and Groq Whisper** (marked ★ in Settings). Deepgram and AssemblyAI stream live; Groq is the cheapest and still fast. OpenAI, LiteLLM and local Whisper also work, but they are slower or cost more.
+
 - **Meet captions (default, free):** uses Meet's own live captions, so you get speaker names for everyone including you. No speech-to-text costs. Captions must be available in your Meet language.
-- **Tab audio + mic (Whisper):** records the tab's audio plus your microphone in 15-second clips and sends them to a speech-to-text API (OpenAI, Groq, or a local Whisper server). Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
+- **Tab audio + mic:** captures the tab's audio plus your microphone and sends it to the speech-to-text service you pick in Settings:
+  - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
+  - **Groq Whisper**, **OpenAI**, a **LiteLLM proxy**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
 
 ## Privacy
 
@@ -49,5 +56,6 @@ API keys and notes are kept in this browser only (`chrome.storage.local`). Trans
 ## Known limits
 
 - Google changes Meet's page often; if captions stop being picked up, the caption reader (`content/meet-captions.js`) needs its selectors updated.
-- Closing the side panel stops listening (the panel does the work).
+- Closing the side panel stops listening (the panel does the work). Pop the notes out (⇱) to keep listening without the panel.
+- Chrome doesn't let extensions keep a window always on top, so the pop-out window goes behind a full-screen video; put it on a second screen or beside a maximized window.
 - Tab audio capture starts only after you click the extension icon on that tab (a Chrome rule).

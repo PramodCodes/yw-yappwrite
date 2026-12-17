@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Meet Voice Notes",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Live AI notes from what is said in Google Meet (and any tab with audio). Bring your own model: Claude, OpenAI, Gemini, any OpenAI-compatible API, or local Ollama.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage", "unlimitedStorage", "tabCapture", "activeTab", "scripting"],
@@ -11,6 +11,9 @@
     "https://api.openai.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://api.groq.com/*",
+    "https://api.deepgram.com/*",
+    "https://token.assemblyai.com/*",
+    "https://streaming.assemblyai.com/*",
     "https://openrouter.ai/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
