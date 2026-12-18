@@ -1,4 +1,4 @@
-import { loadSettings, modelLabel, sttConfig } from '../lib/settings.js';
+import { loadSettings, modelLabel, modelReady, sttConfig } from '../lib/settings.js';
 import * as dlog from '../lib/log.js';
 import { complete } from '../lib/llm.js';
 import { appendPrompt, refinePrompt, isNothing } from '../lib/prompts.js';
@@ -321,6 +321,7 @@ function renderInfo() {
   const kind = capture?.kind || el.source.value;
   el.pillSource.textContent = kind === 'audio' ? `Tab audio${settings.includeMic ? ' + mic' : ''} · ${sttConfig(settings).model}` : `${CAPTION_SITES[capture?.site]?.name || 'Meet / YouTube'} captions`;
   el.pillModel.textContent = modelLabel(settings);
+  el.pillModel.classList.toggle('missing', !modelReady(settings));
   el.pillStyle.textContent = `${settings.updateStyle === 'rewrite' ? 'Append · rewrite at Stop' : 'Append'} · every ${settings.updateSeconds}s`;
 }
 
@@ -421,8 +422,18 @@ function fullTranscript() {
 
 // ---------- AI updates ----------
 
+let warnedNoModel = false;
 async function runUpdate({ force = false } = {}) {
   if (busy) return;
+  if (!modelReady(settings)) {
+    // Keep capturing; the words are written up once a model is chosen.
+    if (force || !warnedNoModel) {
+      warnedNoModel = true;
+      dlog.warn('update', 'skipped: no notes model chosen');
+      banner('No notes model chosen yet, so the transcript is being kept but no notes are written. <button data-act="settings">Choose a model</button>');
+    }
+    return;
+  }
   const batch = collectNew(force);
   if (!batch.chars) {
     if (force) setStatus('Nothing new to add yet.');
@@ -571,6 +582,7 @@ setInterval(() => {
   if (!capture || busy || !settings) return;
   const due = Date.now() - lastUpdateAt >= Math.max(2, settings.updateSeconds) * 1000;
   if (!due) return;
+  if (!modelReady(settings)) return void runUpdate(); // warns once, keeps the transcript
   const ready = collectNew().chars;
   if (ready >= Math.max(1, settings.minNewChars)) {
     dlog.info('update', `triggered: ${ready} new characters ready`);
@@ -713,6 +725,7 @@ async function start() {
     capture = { kind, tabId: tab.id, transcriber };
   }
   lastUpdateAt = 0; // write the first notes as soon as someone speaks
+  warnedNoModel = false;
   renderCaptureState();
 }
 

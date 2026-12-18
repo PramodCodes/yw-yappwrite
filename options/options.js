@@ -1,4 +1,4 @@
-import { DEFAULTS, PROVIDERS, STT_PROVIDERS, SPEEDS, recommendModels, providerName, loadSettings, saveSettings } from '../lib/settings.js';
+import { DEFAULTS, PROVIDERS, STT_PROVIDERS, SPEEDS, recommendModels, providerName, modelReady, loadSettings, saveSettings } from '../lib/settings.js';
 import { complete, listModels } from '../lib/llm.js';
 import { rateModel, speedWarning } from '../lib/model-guide.js';
 
@@ -24,20 +24,22 @@ const NOTES_LABELS = {
 const STT_LISTS = { cloud: ['deepgram', 'assemblyai', 'groq', 'openai', 'litellm'], local: ['custom'] };
 const notesWhereOf = (s) => (s.provider === 'ollama' || (s.provider === 'compat' && isLocalUrl(s.compatUrl)) ? 'local' : 'cloud');
 
-function fillSelect(sel, ids, labels, value) {
-  sel.replaceChildren(...ids.map((id) => new Option(labels(id), id)));
-  sel.value = ids.includes(value) ? value : ids[0];
+function fillSelect(sel, ids, labels, value, placeholder) {
+  sel.replaceChildren(...(placeholder ? [new Option(placeholder, '')] : []), ...ids.map((id) => new Option(labels(id), id)));
+  sel.value = ids.includes(value) ? value : placeholder ? '' : ids[0];
   return sel.value !== value;
 }
+// Nothing is preselected: no provider until you pick Cloud or Local and then a provider.
 function fillProviders(current = $('provider').value) {
-  const where = radio('notesWhere') || 'cloud';
-  return fillSelect($('provider'), NOTES_LISTS[where], (id) => NOTES_LABELS[where][id] || PROVIDERS[id].label, current);
+  const where = radio('notesWhere');
+  if (!where) return fillSelect($('provider'), [], () => '', '', 'Choose Cloud or Local first');
+  return fillSelect($('provider'), NOTES_LISTS[where], (id) => NOTES_LABELS[where][id] || PROVIDERS[id].label, current, 'Choose a provider…');
 }
 function fillSttProviders(current = $('sttProvider').value) {
   const where = radio('notesWhere') || 'cloud'; // one Cloud/Local choice for notes and transcription
   return fillSelect($('sttProvider'), STT_LISTS[where], (id) => STT_PROVIDERS[id].label, current);
 }
-fillProviders('anthropic');
+fillProviders('');
 fillSttProviders('groq');
 for (const [value, { label }] of Object.entries(SPEEDS)) $('speed').add(new Option(label, value));
 
@@ -46,7 +48,14 @@ function showGroups() {
   document.querySelectorAll('[data-provider]').forEach((g) => g.classList.toggle('show', g.dataset.provider === p));
   const s = $('sttProvider').value;
   const local = radio('notesWhere') === 'local';
-  $('sttWhereLabel').textContent = local ? 'Local' : 'Cloud';
+  $('sttWhereLabel').textContent = !radio('notesWhere') ? 'Cloud / Local' : local ? 'Local' : 'Cloud';
+  // Model, quality and test only appear once a provider is chosen.
+  const chosen = !!p;
+  $('provider').closest('label').classList.toggle('hidden', !radio('notesWhere'));
+  $('modelSelect').closest('.picker-row').classList.toggle('hidden', !chosen);
+  $('testLlm').closest('.row').classList.toggle('hidden', !chosen);
+  if (!chosen) $('modelQuality').classList.add('hidden');
+  $('noModel').classList.toggle('hidden', chosen);
   $('sttProviderRow').classList.toggle('hidden', local);
   $('sttRecommend').classList.toggle('hidden', local);
   $('audioSettings').classList.toggle('hidden', radio('source') !== 'audio');
@@ -88,7 +97,8 @@ function read() {
 
 function write(s) {
   setRadio('source', s.source);
-  setRadio('notesWhere', notesWhereOf(s));
+  document.querySelectorAll('input[name="notesWhere"]').forEach((r) => (r.checked = false));
+  if (s.provider) setRadio('notesWhere', notesWhereOf(s));
   fillProviders(s.provider);
   fillSttProviders(s.sttProvider);
   for (const k of FIELDS) {
@@ -137,7 +147,8 @@ function renderRecs() {
   const list = chatPicker.list();
   const recs = recommendModels(list, k, provider);
   const head = document.createElement('div');
-  if (!list.length) head.textContent = `${preset.hint} Add your key above to see recommended models.`;
+  if (!provider) head.textContent = `${preset.hint} Choose a notes model under AI model to see recommendations.`;
+  else if (!list.length) head.textContent = `${preset.hint} Add your key above to see recommended models.`;
   else if (!recs.length) head.textContent = `${preset.hint} No obvious match in your ${providerName(provider)} models; any model will work.`;
   else head.textContent = `${preset.hint} Recommended from your ${providerName(provider)} models:`;
   box.append(head);
@@ -168,7 +179,7 @@ $('speed').addEventListener('change', showSpeed);
 function renderQuality() {
   const box = $('modelQuality');
   const provider = $('provider').value;
-  const id = $(provider + 'Model').value;
+  const id = provider ? $(provider + 'Model').value : '';
   const m = chatPicker.list().find((x) => x.id === id);
   const label = (m?.label || '') + (provider === 'compat' ? ' ' + $('compatUrl').value : '');
   const r = rateModel(provider, id, label);
@@ -269,9 +280,13 @@ function makePicker(pre, cfg) {
     if (inList) {
       sel.value = cur;
       custom.classList.add('hidden');
-    } else if (list.length && !cur) {
+    } else if (list.length && !cur && cfg.autoPick) {
       setTarget(list[0].id);
       sel.value = list[0].id;
+      custom.classList.add('hidden');
+    } else if (list.length && !cur) {
+      sel.prepend(new Option('Choose a model…', ''));
+      sel.value = '';
       custom.classList.add('hidden');
     } else {
       sel.value = '__custom';
@@ -282,6 +297,13 @@ function makePicker(pre, cfg) {
 
   async function load() {
     const seq = ++loadSeq;
+    if (cfg.skip?.()) {
+      list = [];
+      setHint('');
+      render();
+      cfg.onChange?.();
+      return;
+    }
     setHint('Loading models…');
     try {
       const models = await cfg.fetch();
@@ -289,8 +311,8 @@ function makePicker(pre, cfg) {
       list = models;
       const cur = current();
       if (cfg.replaceMissing?.() && list.length && cur && !list.some((m) => m.id === cur)) {
-        setTarget(list[0].id);
-        setHint(`"${cur}" isn't installed, so ${list[0].id} was selected. ${list.length} models available.`);
+        setTarget('');
+        setHint(`"${cur}" isn't installed. Choose one of the ${list.length} installed models.`);
       } else {
         setHint(list.length ? `${list.length} models available.` : 'The provider returned no models. Type a name instead.');
       }
@@ -339,9 +361,10 @@ function makePicker(pre, cfg) {
 }
 
 const chatPicker = makePicker('model', {
-  target: () => $($('provider').value + 'Model'),
+  target: () => $($('provider').value + 'Model') || { value: '' },
   fetch: () => listModels($('provider').value, read(), 'chat'),
   replaceMissing: () => $('provider').value === 'ollama',
+  skip: () => !$('provider').value,
   customUrl: () => ['compat', 'ollama', 'litellm'].includes($('provider').value),
   onChange: () => setTimeout(() => {
     renderRecs();
@@ -349,6 +372,7 @@ const chatPicker = makePicker('model', {
   }),
 });
 const sttPicker = makePicker('stt', {
+  autoPick: true, // speech-to-text has a sensible default per service
   target: () => $('sttModel'),
   fetch: () => listModels($('sttProvider').value, read(), 'stt'),
   customUrl: () => ['custom', 'litellm'].includes($('sttProvider').value),
