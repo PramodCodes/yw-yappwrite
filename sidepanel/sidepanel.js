@@ -892,6 +892,16 @@ async function benchRun() {
 }
 
 loadSamples().then(benchCount);
+// The benchmark tools only show when "Benchmark" is ticked in the debug log; the choice is remembered.
+chrome.storage.local.get('benchMode').then(({ benchMode }) => {
+  $('benchToggle').checked = !!benchMode;
+  $('benchRow').classList.toggle('hidden', !benchMode);
+});
+$('benchToggle').addEventListener('change', () => {
+  const on = $('benchToggle').checked;
+  $('benchRow').classList.toggle('hidden', !on);
+  chrome.storage.local.set({ benchMode: on });
+});
 dlog.onLog((e) => e.stage === 'metrics' && benchCount());
 $('benchRun').addEventListener('click', benchRun);
 $('benchTask').addEventListener('change', benchCount);

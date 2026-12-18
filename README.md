@@ -63,7 +63,7 @@ The debug log writes a **metrics** line for every call to the notes model, with 
 To compare models on the fixed sample transcripts:
 
 1. Pick a model in Settings. The baseline compares `deepseek/deepseek-v4.1-flash` and `qwen/qwen4-35b-a3b` on OpenRouter.
-2. In the side panel, open **Debug log** and press **Clear**.
+2. In the side panel, open **Debug log**, tick **Benchmark** to show the benchmark tools, and press **Clear**.
 3. In the **Benchmark** row, choose a sample and a task, then press **Run**. Do each task 5 times per sample.
 4. Switch to the other model and repeat.
 5. Press **Copy metrics**. It copies a results table (Success %, Valid JSON first try %, Valid after retry %, Avg latency, Avg cost per run, per task and model) ready to paste.

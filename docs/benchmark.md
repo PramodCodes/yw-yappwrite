@@ -38,7 +38,7 @@ API keys are never part of these lines.
 **Steps (about 15 minutes):**
 
 1. In Settings, section 2, choose **Cloud**, then **OpenRouter**, then `deepseek/deepseek-v4.1-flash`. Leave **Refine and rewrite use** on **Notes + transcript**.
-2. Open the side panel. Open **Debug log** and press **Clear**.
+2. Open the side panel. Open **Debug log**, tick **Benchmark** (this shows the benchmark tools, and it stays on until you untick it), then press **Clear**.
 3. In the **Benchmark** row, pick a sample (`lecture-eigenvalues` or `meeting-sync`) and a task (**Append notes (chunk)**, **Refine: shorter** or **Rewrite at Stop**). Press **Run**.
    - The result replaces the notes so you can read it. ↶ brings your own notes back.
    - The counter next to the buttons shows how many runs of that task, sample and model you have done.

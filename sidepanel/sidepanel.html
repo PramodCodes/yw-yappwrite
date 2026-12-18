@@ -83,8 +83,9 @@
     <div class="row small"><button id="debugCopy" class="link">Copy log</button><button id="debugClear" class="link">Clear</button>
       <label class="muted" title="Spoils the model's next replies so you can watch the format check and the retry">Test:
         <select id="debugSpoil"><option value="0">off</option><option value="1">invalid reply once (retry fixes it)</option><option value="2">invalid reply twice (error)</option></select></label>
-      <label class="muted" title="Writes each request sent to the model and each reply into this log (no API keys)"><input id="debugJSON" type="checkbox" /> Log full JSON</label></div>
-    <div class="row small" title="Runs a benchmark task on a fixed sample transcript (bench/samples) with your notes model. The result replaces the notes; ↶ brings yours back.">
+      <label class="muted" title="Writes each request sent to the model and each reply into this log (no API keys)"><input id="debugJSON" type="checkbox" /> Log full JSON</label>
+      <label class="muted" title="Shows the benchmark tools: run tasks on the sample transcripts and copy the metrics (docs/benchmark.md)"><input id="benchToggle" type="checkbox" /> Benchmark</label></div>
+    <div id="benchRow" class="row small hidden" title="Runs a benchmark task on a fixed sample transcript (bench/samples) with your notes model. The result replaces the notes; ↶ brings yours back.">
       <span class="muted">Benchmark:</span>
       <select id="benchSample"></select>
       <select id="benchTask"><option value="append">Append notes (chunk)</option><option value="shorter">Refine: shorter</option><option value="rewrite">Rewrite at Stop</option></select>
