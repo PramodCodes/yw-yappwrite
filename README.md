@@ -9,11 +9,18 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 3. Click **Load unpacked** and pick the unzipped `meet-voice-notes` folder.
 4. Pin the extension, click its icon: the side panel opens. Click ⚙ to open Settings.
 
-## Set up a model (Settings)
+## Set up (Settings)
+
+Settings has three sections:
+
+1. **How notes are written:** standing instructions, names and terms to spell right, Append or Rewrite at Stop, and update speed. These apply to every session.
+2. **AI model for transcript → notes:** Cloud or Local, then the provider and model that turn the transcript into notes. It's used with both capture modes. Nothing is preselected: until you choose a model, the panel says "No notes model chosen".
+3. **How the words are captured:** **Live captions** (Meet or YouTube captions, free transcript) or **AI transcription** (tab audio), which has its own speech-to-text service, because not every notes model can transcribe audio.
+
 
 | Provider | What you need |
 |---|---|
-| Anthropic (Claude) | API key from console.anthropic.com. Default model `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper for live notes. |
+| Anthropic (Claude) | API key from console.anthropic.com. Haiku models are much cheaper for live notes; Opus writes the best notes. |
 | OpenAI | API key. Type any chat model name. |
 | Google Gemini | API key from aistudio.google.com. |
 | OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
@@ -28,8 +35,8 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 
 1. Join the Meet call, click the extension icon.
 2. Optional: fill **Meeting context** (agenda, names, what to focus on). It's sent with every update.
-3. Press **Start**. With the default source, the extension turns on Meet captions and reads them.
-4. A couple of seconds after someone finishes a sentence, the AI starts writing and the new notes stream in word by word at the bottom (at most one update every 6 seconds, configurable). The bar under Start always shows what's running: listening state, source, provider and model, and update style; click it to change them. The 🎙 line shows what's being heard right now. Type in the notes freely: in the default **Append** mode, the AI never rewrites what's already there.
+3. Press **Start**. With the default **Captions** source, the extension turns on Meet captions (or the CC on a YouTube video) and reads them.
+4. A couple of seconds after someone finishes a sentence, the AI starts writing and the new notes stream in word by word at the bottom (at most one update every 6 seconds; pick **Live**, **Balanced** or **Economical** under **Update speed** in Settings, which also suggests models that suit the speed). The bar under Start always shows what's running: listening state, source, provider and model, and update style; click it to change them. The 🎙 line shows what's being heard right now. Type in the notes freely: live notes are always appended, so the AI never rewrites what's already there. If you set **How notes update** to *Append, then rewrite*, pressing **Stop** tidies the whole page once into clean notes (↶ brings the live notes back).
 5. To change the notes, type an instruction under the notes (e.g. "group by topic", "translate to Hindi", "add a decisions section") or use a quick button. **↶** undoes the last AI change.
 6. **Pop out (⇱, top right):** moves the notes into their own window so you can maximize or full-screen the video. The window keeps following the tab you were on, keeps listening if you were already listening, stays open when you switch tabs or close the side panel, and opens again at the same size and place. Shift+click opens it as a tab instead (drag that tab out to make it a window). While the window is open, the side panel just points to it; close the window to bring the notes back to the side panel.
 7. **Preview** renders the Markdown; ⧉ copies; ⤓ downloads a `.md` file. Notes are saved per meeting link and come back if you reopen the panel.
@@ -44,8 +51,8 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 
 > **Recommended for audio transcription: Deepgram, AssemblyAI and Groq Whisper** (marked ★ in Settings). Deepgram and AssemblyAI stream live; Groq is the cheapest and still fast. OpenAI, LiteLLM and local Whisper also work, but they are slower or cost more.
 
-- **Meet captions (default, free):** uses Meet's own live captions, so you get speaker names for everyone including you. No speech-to-text costs. Captions must be available in your Meet language.
-- **Tab audio + mic:** captures the tab's audio plus your microphone and sends it to the speech-to-text service you pick in Settings:
+- **Captions (default, free):** on **Google Meet**, uses Meet's own live captions, so you get speaker names for everyone including you. On a **YouTube** video or live stream, reads the video's captions (CC), including auto-generated ones; it turns CC on if it's off and skips ads. No speech-to-text costs (notes still use your transcript-to-notes AI, so they're free only with a local model like Ollama). Captions must exist for the video or your Meet language; otherwise use Tab audio.
+- **Tab audio + mic (AI transcription):** if you opened the panel from the extension icon (or **Alt+Shift+N**) on that tab, it starts quietly. Otherwise Chrome shows its "Share a tab" picker: pick the tab and keep **Also share tab audio** on. It captures the tab's audio plus your microphone and sends it to the speech-to-text service you pick in Settings:
   - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
   - **Groq Whisper**, **OpenAI**, a **LiteLLM proxy**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
 

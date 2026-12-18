@@ -89,8 +89,18 @@ Used only when the side panel source is "Tab audio + mic". Providers: ★ Deepgr
 
 ## Planned changes (decided by pk, 2026-12-17)
 
+Items 1–3 and the layout below are built in the settings redesign PR.
+
 1. **Keep the Append / Rewrite choice, but rewrite only at Stop.** During a session, notes always append. If Rewrite is chosen, one full rewrite runs when you press Stop.
 2. **Speed preset with recommended models.** Replace the separate timing numbers with a speed preset. When you pick a preset, the page shows models recommended for that speed.
 3. **Keep standing instructions as they are** for now. What to do with them is still open.
 
 Other ideas discussed but not yet decided: an Auto source (captions on Meet, tab audio elsewhere), entering each key once, Lecture/Meeting profiles, and Obsidian export settings.
+
+### Layout after the redesign
+
+1. **How the words are captured:** *Live captions* (Google Meet or YouTube captions, free) or *AI transcription* (tab audio + mic). AI transcription has a Cloud / Local switch; Local is a Whisper-style server on your computer. This is the same `source` setting as the side panel dropdown.
+2. **Notes AI:** Cloud / Local switch, then provider and model. Under the model, a **notes quality** guide (stars, speed, cost) from `lib/model-guide.js`, rated by model family and size.
+3. **How notes are written:** Append only, or Append then rewrite at Stop; update speed preset with recommended models; standing instructions.
+
+The OpenAI key and the LiteLLM URL/key are now shown once: when the notes AI uses the same provider, the transcription section says it reuses them instead of showing a second field.

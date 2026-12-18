@@ -1,6 +1,7 @@
-import { loadSettings, modelLabel, sttConfig } from '../lib/settings.js';
+import { loadSettings, modelLabel, modelReady, sttConfig } from '../lib/settings.js';
+import * as dlog from '../lib/log.js';
 import { complete } from '../lib/llm.js';
-import { appendPrompt, rewritePrompt, refinePrompt, isNothing } from '../lib/prompts.js';
+import { appendPrompt, refinePrompt, isNothing } from '../lib/prompts.js';
 import { AudioTranscriber } from '../lib/audio.js';
 import { StreamingTranscriber } from '../lib/stream-stt.js';
 import { renderMarkdown } from '../lib/markdown.js';
@@ -26,6 +27,16 @@ let boundTabId = Number(params.get('tab')) || null;
 let passive = false;
 
 const STABLE_MS = 1500; // a caption that hasn't changed for this long is treated as settled
+const UPDATE_TIMEOUT_MS = 60000; // a live update that takes longer is abandoned and retried
+const UPDATE_ATTEMPTS = 3; // tries per live update before an error is shown
+const RETRY_WAIT_MS = [2000, 5000]; // pause before the 2nd and 3rd try
+
+/** Timeouts, rate limits, server errors and network failures are worth retrying; bad keys or models are not. */
+function isRetryable(e) {
+  if (e?.name === 'AbortError') return true;
+  if (e?.status) return e.status === 408 || e.status === 429 || e.status >= 500;
+  return /Could not reach|network|Failed to fetch|overloaded|timeout/i.test(e?.message || '');
+}
 const LONG_PARTIAL = 120; // send part of a long, still-running caption once it gets this long
 
 let settings;
@@ -39,9 +50,28 @@ let lastUpdateAt = 0;
 
 // ---------- session persistence ----------
 
+// Sites whose own captions we can read. Each has a content script with the same messages.
+const CAPTION_SITES = {
+  meet: { name: 'Meet', script: 'content/meet-captions.js', cc: 'Turn on captions in Meet (the <b>CC</b> button, or press <b>c</b>).' },
+  youtube: { name: 'YouTube', script: 'content/youtube-captions.js', cc: 'Turn on captions on the video (the <b>CC</b> button, or press <b>c</b>). Videos without captions need the <b>Tab audio + mic</b> source.' },
+};
+
+function captionSite(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:' && u.hostname === 'meet.google.com') return 'meet';
+    if (u.protocol === 'https:' && /^(www|m)\.youtube\.com$/.test(u.hostname) && (u.pathname === '/watch' || u.pathname.startsWith('/live/'))) return 'youtube';
+  } catch {}
+  return null;
+}
+
 function meetingKey(url) {
   try {
     const u = new URL(url);
+    if (captionSite(url) === 'youtube') {
+      const v = u.searchParams.get('v') || u.pathname.split('/')[2];
+      if (v) return 'yt:' + v;
+    }
     if (u.hostname === 'meet.google.com') {
       const code = u.pathname.split('/').filter(Boolean)[0];
       if (code && /^[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}$/i.test(code)) return 'meet:' + code;
@@ -210,8 +240,8 @@ async function syncToActiveTab() {
   const tab = await activeTab();
   showTarget(POPOUT && boundTabId ? tab : null);
   const key = tab?.url ? meetingKey(tab.url) : null;
-  // Switch notes only when moving to a meeting; other tabs keep showing the current notes.
-  if (key?.startsWith('meet:')) await loadSession(key);
+  // Switch notes only when moving to a meeting or video; other tabs keep showing the current notes.
+  if (key?.startsWith('meet:') || key?.startsWith('yt:')) await loadSession(key);
   else if (!sessionKey) await loadSession('default');
 }
 
@@ -232,7 +262,7 @@ function banner(html, kind = 'warn') {
 }
 
 function showError(e) {
-  console.error(e);
+  dlog.error('error', e?.message || String(e), e?.status ? { status: e.status } : undefined);
   const div = document.createElement('div');
   div.textContent = e?.message || String(e);
   banner(div.innerHTML + ' <button data-act="settings">Settings</button>', 'error');
@@ -289,9 +319,10 @@ function renderInfo() {
   el.pillState.classList.toggle('live', on && !busy);
   el.pillState.classList.toggle('busy', busy);
   const kind = capture?.kind || el.source.value;
-  el.pillSource.textContent = kind === 'audio' ? `Tab audio${settings.includeMic ? ' + mic' : ''} · ${sttConfig(settings).model}` : 'Meet captions';
+  el.pillSource.textContent = kind === 'audio' ? `Tab audio${settings.includeMic ? ' + mic' : ''} · ${sttConfig(settings).model}` : `${CAPTION_SITES[capture?.site]?.name || 'Meet / YouTube'} captions`;
   el.pillModel.textContent = modelLabel(settings);
-  el.pillStyle.textContent = `${settings.updateStyle === 'rewrite' ? 'Rewrite' : 'Append'} · every ${settings.updateSeconds}s`;
+  el.pillModel.classList.toggle('missing', !modelReady(settings));
+  el.pillStyle.textContent = `${settings.updateStyle === 'rewrite' ? 'Append · rewrite at Stop' : 'Append'} · every ${settings.updateSeconds}s`;
 }
 
 let renderTimer;
@@ -324,7 +355,9 @@ function upsertEntry({ id, speaker, text, final }) {
     e = { id, speaker, text: '', ts: Date.now(), updatedAt: Date.now(), final: false, sent: 0 };
     byId.set(id, e);
     entries.push(e);
+    dlog.info('capture', `new line from ${speaker || 'unknown'}`, { id, chars: text.length });
   }
+  if (final && !e.final) dlog.info('capture', `line finished: "${text || e.text}"`, { id });
   if (text) e.text = text;
   if (speaker) e.speaker = speaker;
   e.updatedAt = Date.now();
@@ -345,12 +378,15 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (!capture || capture.kind !== 'captions' || sender.tab?.id !== capture.tabId) return;
   if (msg.type === 'mvn-caption') upsertEntry(msg);
   if (msg.type === 'mvn-caption-status') {
+    capture.heard = true;
+    dlog.info('capture', `caption reader: ${msg.status}`, { site: capture.site });
     if (msg.status === 'no-captions') {
-      banner('Waiting for captions. Turn on captions in Meet (the <b>CC</b> button, or press <b>c</b>).');
-      setStatus('Waiting for Meet captions…');
+      const site = CAPTION_SITES[capture.site];
+      banner('Waiting for captions. ' + site.cc);
+      setStatus(`Waiting for ${site.name} captions…`);
     } else {
       banner('');
-      setStatus('Listening to Meet captions.');
+      setStatus(`Listening to ${CAPTION_SITES[capture.site].name} captions.`);
     }
   }
 });
@@ -386,8 +422,18 @@ function fullTranscript() {
 
 // ---------- AI updates ----------
 
+let warnedNoModel = false;
 async function runUpdate({ force = false } = {}) {
   if (busy) return;
+  if (!modelReady(settings)) {
+    // Keep capturing; the words are written up once a model is chosen.
+    if (force || !warnedNoModel) {
+      warnedNoModel = true;
+      dlog.warn('update', 'skipped: no notes model chosen');
+      banner('No notes model chosen yet, so the transcript is being kept but no notes are written. <button data-act="settings">Choose a model</button>');
+    }
+    return;
+  }
   const batch = collectNew(force);
   if (!batch.chars) {
     if (force) setStatus('Nothing new to add yet.');
@@ -396,41 +442,59 @@ async function runUpdate({ force = false } = {}) {
   busy = true;
   lastUpdateAt = Date.now();
   const t0 = performance.now();
+  dlog.info('update', `start${force ? ' (forced)' : ''}`, { chars: batch.chars, lines: batch.marks.length, model: modelLabel(settings) });
+  dlog.info('update', `text sent to the model:\n${batch.text}`);
   setWorking(true);
   const before = el.notes.value;
   const args = {
     notes: before,
     context: el.context.value,
     standing: settings.standingInstructions,
+    vocabulary: settings.vocabulary,
     newTranscript: batch.text,
   };
   try {
-    if (settings.updateStyle === 'rewrite') {
-      const reply = await complete({
-        ...rewritePrompt(args), settings, effort: 'low',
-        onDelta: (t) => setWorking(true, `✎ rewriting… ${t.length} chars`),
-      });
-      if (el.notes.value !== before) {
-        setStatus('You were editing, so this update was skipped. It will retry shortly.');
-        lastUpdateAt = 0;
-        return;
+    // Live notes always append, so they never fight the user's typing. 'rewrite' runs once at Stop (finalRewrite).
+    // Stream new lines straight into the bottom of the notes as the model writes them.
+    // Retry a timed-out or temporarily failing call (rate limit, server error, network) a few times
+    // before showing an error. Nothing from the transcript is lost: it is only marked done on success.
+    let live;
+    let reply;
+    for (let attempt = 1; ; attempt++) {
+      live = liveAppender();
+      dlog.info('model', `call ${attempt}/${UPDATE_ATTEMPTS}`, { model: modelLabel(settings) });
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), UPDATE_TIMEOUT_MS);
+      try {
+        reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update, signal: ac.signal });
+        dlog.info('model', `answered in ${((performance.now() - t0) / 1000).toFixed(1)} s`, { replyChars: reply.length });
+        break;
+      } catch (e) {
+        live.discard(); // take back half-written lines, so the retry doesn't repeat them
+        const timedOut = e.name === 'AbortError';
+        const why = timedOut ? `no answer in ${UPDATE_TIMEOUT_MS / 1000} s` : e.message;
+        if (!isRetryable(e) || attempt >= UPDATE_ATTEMPTS) {
+          if (!isRetryable(e)) throw e;
+          throw new Error(`${modelLabel(settings)} failed ${UPDATE_ATTEMPTS} times (${why}). The transcript is kept and the next update will try again. A faster model or the Economical speed in Settings helps.`);
+        }
+        const wait = RETRY_WAIT_MS[attempt - 1] ?? 5000;
+        dlog.warn('model', `attempt ${attempt} failed, retrying in ${wait / 1000} s`, { reason: why });
+        setWorking(true, `↻ retrying ${attempt + 1}/${UPDATE_ATTEMPTS}…`);
+        setStatus(`${timedOut ? 'The model took too long' : 'The model call failed'} (${why}). Retrying in ${wait / 1000} s…`);
+        await new Promise((r) => setTimeout(r, wait));
+        setWorking(true);
+      } finally {
+        clearTimeout(timer);
       }
-      if (reply.trim()) {
-        pushUndo();
-        el.notes.value = reply.trim() + '\n';
-        flashNotes();
-      }
-    } else {
-      // Stream new lines straight into the bottom of the notes as the model writes them.
-      const live = liveAppender();
-      const reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update });
-      live.finish(isNothing(reply) ? '' : reply.trim());
     }
+    const nothing = isNothing(reply) || !reply.trim();
+    dlog.info('notes', nothing ? 'model found nothing worth noting' : `notes written:\n${reply.trim()}`);
+    live.finish(nothing ? '' : reply.trim());
     batch.marks.forEach(([e, len]) => (e.sent = len));
     banner('');
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     el.lastUpdate.textContent = `Last update ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })} · took ${secs}s`;
-    setStatus('');
+    setStatus(nothing ? `The model found nothing worth noting in the last ${batch.text.split(/\s+/).length} words.` : '');
     refreshPreview();
     scheduleSave();
   } catch (e) {
@@ -473,6 +537,16 @@ function liveAppender() {
       shown = text;
       write(base + sep + text);
     },
+    // Removes what was streamed in so far, after a failed call.
+    discard() {
+      if (!shown) return;
+      if (ta.value === lastWritten) write(before());
+      else {
+        const at = ta.value.lastIndexOf(shown);
+        if (at >= 0) ta.value = ta.value.slice(0, at).replace(/\s+$/, '') + '\n' + ta.value.slice(at + shown.length).replace(/^\s+/, '');
+      }
+      shown = '';
+    },
     finish(reply) {
       if (!reply && !shown) return;
       if (live && ta.value === lastWritten) {
@@ -503,18 +577,38 @@ function appendToNotes(text) {
   flashNotes();
 }
 
+let lastWaitLog = 0;
 setInterval(() => {
   if (!capture || busy || !settings) return;
   const due = Date.now() - lastUpdateAt >= Math.max(2, settings.updateSeconds) * 1000;
   if (!due) return;
-  if (collectNew().chars >= Math.max(1, settings.minNewChars)) runUpdate();
+  if (!modelReady(settings)) return void runUpdate(); // warns once, keeps the transcript
+  const ready = collectNew().chars;
+  if (ready >= Math.max(1, settings.minNewChars)) {
+    dlog.info('update', `triggered: ${ready} new characters ready`);
+    runUpdate();
+  } else if (Date.now() - lastWaitLog > 15000) {
+    // Explains why no notes are being written yet.
+    lastWaitLog = Date.now();
+    const unsent = entries.reduce((n, e) => n + Math.max(0, e.text.length - e.sent), 0);
+    dlog.info('update', 'waiting', {
+      readyChars: ready, needChars: settings.minNewChars, unsentChars: unsent, lines: entries.length,
+      reason: !unsent ? 'nothing new said yet' : ready ? 'below the character threshold' : 'captions still changing (no pause or sentence end yet)',
+    });
+  }
 }, 1000);
 
-async function refine(instruction) {
+const FINAL_REWRITE =
+  'The meeting has ended. Rewrite these notes into a clean final version: merge duplicate points, group them under ' +
+  'clear topic headings in a sensible order, and fix anything the transcript shows was misheard. Keep every fact, ' +
+  'decision and action item, and keep anything I wrote by hand.';
+
+async function refine(instruction, { label = 'refining', done = 'Notes refined. Use ↶ to undo.', keepInput = false } = {}) {
   instruction = instruction.trim();
   if (!instruction || busy) return;
+  dlog.info('notes', `${label}: ${instruction.slice(0, 80)}`);
   busy = true;
-  setWorking(true, '✎ refining…');
+  setWorking(true, `✎ ${label}…`);
   el.notes.readOnly = true;
   el.refineBtn.disabled = true;
   try {
@@ -523,22 +617,23 @@ async function refine(instruction) {
         notes: el.notes.value,
         context: el.context.value,
         standing: settings.standingInstructions,
+        vocabulary: settings.vocabulary,
         transcript: fullTranscript(),
         instruction,
       }),
       settings,
       effort: 'medium',
-      onDelta: (t) => setWorking(true, `✎ refining… ${t.length} chars`),
+      onDelta: (t) => setWorking(true, `✎ ${label}… ${t.length} chars`),
     });
     if (!reply.trim()) throw new Error('The model returned an empty reply.');
     pushUndo();
     el.notes.value = reply.trim() + '\n';
-    el.refineInput.value = '';
+    if (!keepInput) el.refineInput.value = '';
     flashNotes();
     refreshPreview();
     scheduleSave();
     banner('');
-    setStatus('Notes refined. Use ↶ to undo.');
+    setStatus(done);
   } catch (e) {
     showError(e);
   } finally {
@@ -551,12 +646,12 @@ async function refine(instruction) {
 
 // ---------- capture ----------
 
-async function sendToTab(tabId, msg) {
+async function sendToTab(tabId, msg, site = capture?.site || 'meet') {
   try {
     return await chrome.tabs.sendMessage(tabId, msg);
   } catch {
-    // Meet was open before the extension was installed or reloaded: inject the reader now.
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content/meet-captions.js'] });
+    // The page was open before the extension was installed or reloaded: inject the reader now.
+    await chrome.scripting.executeScript({ target: { tabId }, files: [CAPTION_SITES[site].script] });
     return await chrome.tabs.sendMessage(tabId, msg);
   }
 }
@@ -574,20 +669,34 @@ async function start() {
     history.replaceState(null, '', location.pathname + '?' + params);
   }
   const kind = el.source.value;
+  dlog.info('session', 'start pressed', {
+    source: kind, site: tab.url ? captionSite(tab.url) || new URL(tab.url).hostname : null, model: modelLabel(settings),
+    style: settings.updateStyle, speed: settings.speed, updateSeconds: settings.updateSeconds, minNewChars: settings.minNewChars,
+    ...(kind === 'audio' ? { stt: sttConfig(settings).provider, sttModel: sttConfig(settings).model } : {}),
+  });
   await loadSession(tab.url ? meetingKey(tab.url) : sessionKey || 'default');
 
   if (kind === 'captions') {
-    if (!tab.url || !tab.url.startsWith('https://meet.google.com/')) {
-      return banner('Open your Google Meet tab first (or switch the source to <b>Tab audio + mic</b> for other sites).');
+    const site = captionSite(tab.url);
+    if (!site) {
+      return banner('Open a Google Meet call or a YouTube video first (or switch the source to <b>Tab audio + mic</b> for other sites).');
     }
-    capture = { kind, tabId: tab.id }; // set first so the reader's first status message is accepted
-    setStatus('Starting… turning on Meet captions.');
+    const name = CAPTION_SITES[site].name;
+    capture = { kind, site, key: meetingKey(tab.url), tabId: tab.id }; // set first so the reader's first status message is accepted
+    setStatus(`Starting… turning on ${name} captions.`);
     try {
-      await sendToTab(tab.id, { type: 'mvn-start' });
+      await sendToTab(tab.id, { type: 'mvn-start' }, site);
     } catch (e) {
       capture = null;
-      return showError(new Error(`Could not connect to the Meet tab: ${e.message}. Reload the Meet tab and try again.`));
+      return showError(new Error(`Could not connect to the ${name} tab: ${e.message}. Reload the ${name} tab and try again.`));
     }
+    // Never fail silently: if the page's caption reader doesn't answer, say what to do.
+    const started = capture;
+    setTimeout(() => {
+      if (capture === started && !capture.heard) {
+        banner(`The ${name} tab isn't answering. Reload the ${name} tab (and the extension, if you just updated it), then press Start again.`, 'error');
+      }
+    }, 4000);
   } else {
     const stt = sttConfig(settings);
     const Transcriber = stt.streaming ? StreamingTranscriber : AudioTranscriber;
@@ -599,6 +708,8 @@ async function start() {
       onText: (text) => upsertEntry({ id: 'a' + Date.now().toString(36), speaker: 'Audio', text, final: true }),
       onEntry: upsertEntry, // streaming: live partial words, then the settled turn
       onStatus: (s) => {
+        dlog.info('capture', `audio: ${s}`);
+        if (s === 'picker') setStatus('Chrome is asking which tab to share: pick the tab to listen to and keep "Also share tab audio" on.');
         if (s === 'mic-denied') {
           banner('Capturing the tab only: your own voice is not included because the microphone is blocked. <button data-act="mic">Allow microphone</button>');
         }
@@ -615,6 +726,7 @@ async function start() {
     capture = { kind, tabId: tab.id, transcriber };
   }
   lastUpdateAt = 0; // write the first notes as soon as someone speaks
+  warnedNoModel = false;
   renderCaptureState();
 }
 
@@ -623,7 +735,7 @@ async function handOff() {
   const c = capture;
   capture = null;
   renderCaptureState();
-  if (c?.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }).catch(() => {});
+  if (c?.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }, c.site).catch(() => {});
   if (c?.kind === 'audio') await c.transcriber.stop();
 }
 
@@ -632,12 +744,42 @@ async function stop() {
   capture = null;
   renderCaptureState();
   if (!c) return;
-  if (c.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }).catch(() => {});
+  dlog.info('session', 'stopped', { lines: entries.length });
+  if (c.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }, c.site).catch(() => {});
   if (c.kind === 'audio') await c.transcriber.stop();
   setStatus('Stopped. Writing the last notes…');
   await new Promise((r) => setTimeout(r, 300));
   await runUpdate({ force: true });
+  if (settings.updateStyle === 'rewrite' && el.notes.value.trim()) {
+    setStatus('Stopped. Rewriting into clean notes…');
+    dlog.info('notes', 'final rewrite at Stop');
+    await refine(FINAL_REWRITE, { label: 'rewriting', done: 'Notes rewritten. Use ↶ to get the live notes back.', keepInput: true });
+  }
   await saveSession();
+}
+
+// ---------- debug log view ----------
+
+{
+  const box = $('debugLog');
+  const add = (e) => {
+    const line = document.createElement('div');
+    line.className = 'log-' + e.level;
+    line.textContent = dlog.formatEntry(e);
+    box.append(line);
+    while (box.childElementCount > 300) box.firstElementChild.remove();
+    if ($('debugBox').open) box.scrollTop = box.scrollHeight;
+  };
+  dlog.logEntries().forEach(add);
+  dlog.onLog(add);
+  $('debugCopy').addEventListener('click', async () => {
+    await navigator.clipboard.writeText(dlog.logText());
+    setStatus('Debug log copied. Paste it into a message to share it (it contains no API keys).');
+  });
+  $('debugClear').addEventListener('click', () => {
+    dlog.clearLog();
+    box.replaceChildren();
+  });
 }
 
 // ---------- events ----------
@@ -731,6 +873,9 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (capture && tabId === capture.tabId && info.status === 'loading' && capture.kind === 'captions') {
     // The meeting page reloaded or navigated away.
     stop();
+  } else if (capture && tabId === capture.tabId && info.url && capture.kind === 'captions' && meetingKey(info.url) !== capture.key) {
+    // YouTube changes videos without reloading the page.
+    stop();
   }
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -773,6 +918,6 @@ window.addEventListener('pagehide', () => saveSession());
   }
   const key = settings[settings.provider + 'Key'];
   if (!passive && settings.provider !== 'ollama' && settings.provider !== 'compat' && settings.provider !== 'litellm' && !key) {
-    banner('Pick your AI model and add an API key (or use local Ollama) to start. <button data-act="settings">Open settings</button>');
+    banner('Pick your AI model for transcript → notes and add an API key (or use local Ollama) to start. <button data-act="settings">Open settings</button>');
   }
 })();

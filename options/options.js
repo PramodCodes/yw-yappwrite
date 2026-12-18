@@ -1,16 +1,73 @@
-import { DEFAULTS, PROVIDERS, STT_PROVIDERS, loadSettings, saveSettings } from '../lib/settings.js';
+import { DEFAULTS, PROVIDERS, STT_PROVIDERS, SPEEDS, recommendModels, providerName, modelReady, loadSettings, saveSettings } from '../lib/settings.js';
 import { complete, listModels } from '../lib/llm.js';
+import { rateModel, speedWarning } from '../lib/model-guide.js';
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = Object.keys(DEFAULTS).filter((k) => !['source'].includes(k));
+const FIELDS = Object.keys(DEFAULTS).filter((k) => !['source', 'provider', 'sttProvider'].includes(k)).concat(['provider', 'sttProvider']);
 
-for (const [value, { label }] of Object.entries(PROVIDERS)) $('provider').add(new Option(label, value));
-for (const [value, { label }] of Object.entries(STT_PROVIDERS)) $('sttProvider').add(new Option(label, value));
+const radio = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
+const setRadio = (name, value) => {
+  const r = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (r) r.checked = true;
+};
+
+// Cloud vs local. An OpenAI-compatible server counts as local when its URL is on this computer.
+const isLocalUrl = (u) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(u || '');
+const NOTES_LISTS = {
+  cloud: ['anthropic', 'openai', 'gemini', 'openrouter', 'compat', 'litellm'],
+  local: ['ollama', 'compat'],
+};
+const NOTES_LABELS = {
+  cloud: { compat: 'Other OpenAI-compatible API (Groq, Together…)' },
+  local: { compat: 'LM Studio, vLLM or llama.cpp (OpenAI-compatible)', ollama: 'Ollama' },
+};
+const STT_LISTS = { cloud: ['deepgram', 'assemblyai', 'groq', 'openai', 'litellm'], local: ['custom'] };
+const notesWhereOf = (s) => (s.provider === 'ollama' || (s.provider === 'compat' && isLocalUrl(s.compatUrl)) ? 'local' : 'cloud');
+
+function fillSelect(sel, ids, labels, value, placeholder) {
+  sel.replaceChildren(...(placeholder ? [new Option(placeholder, '')] : []), ...ids.map((id) => new Option(labels(id), id)));
+  sel.value = ids.includes(value) ? value : placeholder ? '' : ids[0];
+  return sel.value !== value;
+}
+// Nothing is preselected: no provider until you pick Cloud or Local and then a provider.
+function fillProviders(current = $('provider').value) {
+  const where = radio('notesWhere');
+  if (!where) return fillSelect($('provider'), [], () => '', '', 'Choose Cloud or Local first');
+  return fillSelect($('provider'), NOTES_LISTS[where], (id) => NOTES_LABELS[where][id] || PROVIDERS[id].label, current, 'Choose a provider…');
+}
+function fillSttProviders(current = $('sttProvider').value) {
+  const where = radio('notesWhere') || 'cloud'; // one Cloud/Local choice for notes and transcription
+  return fillSelect($('sttProvider'), STT_LISTS[where], (id) => STT_PROVIDERS[id].label, current);
+}
+fillProviders('');
+fillSttProviders('groq');
+for (const [value, { label }] of Object.entries(SPEEDS)) $('speed').add(new Option(label, value));
 
 function showGroups() {
   const p = $('provider').value;
   document.querySelectorAll('[data-provider]').forEach((g) => g.classList.toggle('show', g.dataset.provider === p));
   const s = $('sttProvider').value;
+  const local = radio('notesWhere') === 'local';
+  $('sttWhereLabel').textContent = !radio('notesWhere') ? 'Cloud / Local' : local ? 'Local' : 'Cloud';
+  // Model, quality and test only appear once a provider is chosen.
+  const chosen = !!p;
+  $('provider').closest('label').classList.toggle('hidden', !radio('notesWhere'));
+  $('modelSelect').closest('.picker-row').classList.toggle('hidden', !chosen);
+  $('testLlm').closest('.row').classList.toggle('hidden', !chosen);
+  if (!chosen) $('modelQuality').classList.add('hidden');
+  $('noModel').classList.toggle('hidden', chosen);
+  $('sttProviderRow').classList.toggle('hidden', local);
+  $('sttRecommend').classList.toggle('hidden', local);
+  $('audioSettings').classList.toggle('hidden', radio('source') !== 'audio');
+  // OpenAI and LiteLLM credentials are entered once: under Notes AI when the notes use that provider too.
+  for (const [id, name] of [['openai', 'OpenAI key'], ['litellm', 'LiteLLM proxy URL and key']]) {
+    const g = document.querySelector(`[data-stt="${id}"]`);
+    const shared = p === id;
+    g.querySelector('.shared-field').classList.toggle('hidden', shared);
+    const note = g.querySelector('.shared-note');
+    note.textContent = shared ? `Uses the ${name} you entered under "AI model for transcript → notes" above.` : '';
+    note.classList.toggle('hidden', !shared);
+  }
   document.querySelectorAll('[data-stt]').forEach((g) => g.classList.toggle('show', g.dataset.stt === s));
   const streaming = !!STT_PROVIDERS[s].streaming;
   document.querySelectorAll('[data-stt-streaming]').forEach((g) => g.classList.toggle('show', streaming));
@@ -19,7 +76,7 @@ function showGroups() {
 }
 
 function read() {
-  const out = {};
+  const out = { source: radio('source') || 'captions' };
   for (const k of FIELDS) {
     const node = $(k);
     if (!node) continue;
@@ -31,12 +88,19 @@ function read() {
   if ($('openaiKey2').value.trim() && $('openaiKey2').value.trim() !== out.openaiKey) out.openaiKey = $('openaiKey2').value.trim();
   if ($('litellmUrl2').value.trim() && $('litellmUrl2').value.trim() !== out.litellmUrl) out.litellmUrl = $('litellmUrl2').value.trim();
   if ($('litellmKey2').value.trim() && $('litellmKey2').value.trim() !== out.litellmKey) out.litellmKey = $('litellmKey2').value.trim();
+  const preset = SPEEDS[out.speed];
+  if (preset && out.speed !== 'custom') Object.assign(out, { updateSeconds: preset.updateSeconds, minNewChars: preset.minNewChars });
   for (const p of Object.keys(PROVIDERS)) if (!out[p + 'Model'] && PROVIDERS[p].defaultModel) out[p + 'Model'] = PROVIDERS[p].defaultModel;
   if (!out.sttModel) out.sttModel = STT_PROVIDERS[out.sttProvider]?.defaultModel || '';
   return out;
 }
 
 function write(s) {
+  setRadio('source', s.source);
+  document.querySelectorAll('input[name="notesWhere"]').forEach((r) => (r.checked = false));
+  if (s.provider) setRadio('notesWhere', notesWhereOf(s));
+  fillProviders(s.provider);
+  fillSttProviders(s.sttProvider);
   for (const k of FIELDS) {
     const node = $(k);
     if (!node) continue;
@@ -44,6 +108,7 @@ function write(s) {
     else node.value = s[k] ?? '';
   }
   $('openaiKey2').value = s.openaiKey || '';
+  showSpeed();
   $('litellmUrl2').value = s.litellmUrl || '';
   $('litellmKey2').value = s.litellmKey || '';
   showGroups();
@@ -57,6 +122,106 @@ for (const [a, b] of [['litellmUrl', 'litellmUrl2'], ['litellmKey', 'litellmKey2
   $(b).addEventListener('input', () => ($(a).value = $(b).value));
 }
 $('provider').addEventListener('change', showGroups);
+
+// ---------- update speed ----------
+
+function showSpeed() {
+  const k = $('speed').value;
+  const preset = SPEEDS[k];
+  $('speedCustom').classList.toggle('hidden', k !== 'custom');
+  if (k !== 'custom' && preset) {
+    $('updateSeconds').value = preset.updateSeconds;
+    $('minNewChars').value = preset.minNewChars;
+  }
+  renderRecs();
+}
+
+// Shows models from the provider's live list that suit the chosen speed; clicking one selects it.
+function renderRecs() {
+  const box = $('speedRecs');
+  const k = $('speed').value;
+  const preset = SPEEDS[k];
+  box.replaceChildren();
+  if (!preset?.recommend) return;
+  const provider = $('provider').value;
+  const list = chatPicker.list();
+  const recs = recommendModels(list, k, provider);
+  const head = document.createElement('div');
+  if (!provider) head.textContent = `${preset.hint} Choose a model under "AI model for transcript → notes" to see recommendations.`;
+  else if (!list.length) head.textContent = `${preset.hint} Add your key above to see recommended models.`;
+  else if (!recs.length) head.textContent = `${preset.hint} No obvious match in your ${providerName(provider)} models; any model will work.`;
+  else head.textContent = `${preset.hint} Recommended from your ${providerName(provider)} models:`;
+  box.append(head);
+  if (!recs.length) return;
+  const chips = document.createElement('div');
+  chips.className = 'chips';
+  const current = $(provider + 'Model').value;
+  for (const m of recs) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.id;
+    b.title = m.label;
+    b.classList.toggle('on', m.id === current);
+    b.addEventListener('click', () => {
+      chatPicker.choose(m.id);
+      renderRecs();
+      renderQuality();
+    });
+    chips.append(b);
+  }
+  box.append(chips);
+}
+
+$('speed').addEventListener('change', showSpeed);
+
+// ---------- how good the notes will be with the chosen model ----------
+
+function renderQuality() {
+  const box = $('modelQuality');
+  const provider = $('provider').value;
+  const id = provider ? $(provider + 'Model').value : '';
+  const m = chatPicker.list().find((x) => x.id === id);
+  const label = (m?.label || '') + (provider === 'compat' ? ' ' + $('compatUrl').value : '');
+  const r = rateModel(provider, id, label);
+  box.replaceChildren();
+  box.classList.toggle('hidden', !id);
+  if (!id) return;
+  if (!r) {
+    box.textContent = `No rating for ${id} yet. Press Test model, then try it on a short video.`;
+    return;
+  }
+  const full = Math.floor(r.quality);
+  const stars = '★'.repeat(full) + (r.quality > full ? '⯪' : '') + '☆'.repeat(5 - Math.ceil(r.quality));
+  const cost = { free: 'free', low: 'low cost', medium: 'medium cost', high: 'high cost' }[r.cost];
+  const line = document.createElement('div');
+  line.innerHTML = '<b>Notes quality</b> <span class="stars"></span> · <span class="facts"></span>';
+  line.querySelector('.stars').textContent = stars;
+  line.querySelector('.facts').textContent = `${r.speed} · ${cost}`;
+  const note = document.createElement('div');
+  note.className = 'muted';
+  note.textContent = `${r.note} A guide by model family and size, not a benchmark.`;
+  box.append(line, note);
+  const warn = speedWarning(r, $('speed').value);
+  if (warn) {
+    const w = document.createElement('div');
+    w.className = 'warn';
+    w.textContent = warn;
+    box.append(w);
+  }
+}
+$('speed').addEventListener('change', renderQuality);
+
+// ---------- mode and cloud/local switches ----------
+
+const fire = (id) => $(id).dispatchEvent(new Event('change'));
+document.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener('change', showGroups));
+document.querySelectorAll('input[name="notesWhere"]').forEach((r) =>
+  r.addEventListener('change', () => {
+    fillProviders();
+    fire('provider');
+    if (fillSttProviders()) fire('sttProvider');
+    showGroups();
+  }));
 $('sttProvider').addEventListener('change', showGroups);
 
 // Custom endpoints need host permission. permissions.request must run inside the click, before any await.
@@ -115,9 +280,13 @@ function makePicker(pre, cfg) {
     if (inList) {
       sel.value = cur;
       custom.classList.add('hidden');
-    } else if (list.length && !cur) {
+    } else if (list.length && !cur && cfg.autoPick) {
       setTarget(list[0].id);
       sel.value = list[0].id;
+      custom.classList.add('hidden');
+    } else if (list.length && !cur) {
+      sel.prepend(new Option('Choose a model…', ''));
+      sel.value = '';
       custom.classList.add('hidden');
     } else {
       sel.value = '__custom';
@@ -128,6 +297,13 @@ function makePicker(pre, cfg) {
 
   async function load() {
     const seq = ++loadSeq;
+    if (cfg.skip?.()) {
+      list = [];
+      setHint('');
+      render();
+      cfg.onChange?.();
+      return;
+    }
     setHint('Loading models…');
     try {
       const models = await cfg.fetch();
@@ -135,8 +311,8 @@ function makePicker(pre, cfg) {
       list = models;
       const cur = current();
       if (cfg.replaceMissing?.() && list.length && cur && !list.some((m) => m.id === cur)) {
-        setTarget(list[0].id);
-        setHint(`"${cur}" isn't installed, so ${list[0].id} was selected. ${list.length} models available.`);
+        setTarget('');
+        setHint(`"${cur}" isn't installed. Choose one of the ${list.length} installed models.`);
       } else {
         setHint(list.length ? `${list.length} models available.` : 'The provider returned no models. Type a name instead.');
       }
@@ -147,9 +323,11 @@ function makePicker(pre, cfg) {
       setHint(e.message + reach, true);
     }
     render();
+    cfg.onChange?.();
   }
 
   sel.addEventListener('change', () => {
+    cfg.onChange?.();
     if (sel.value === '__custom') {
       custom.classList.remove('hidden');
       custom.focus();
@@ -159,7 +337,10 @@ function makePicker(pre, cfg) {
       setTarget(sel.value);
     }
   });
-  custom.addEventListener('input', () => setTarget(custom.value.trim()));
+  custom.addEventListener('input', () => {
+    setTarget(custom.value.trim());
+    cfg.onChange?.();
+  });
   search.addEventListener('input', render);
   $(pre + 'Refresh').addEventListener('click', () => {
     const asked = requestOriginsFor(read()); // must start inside the click
@@ -171,16 +352,27 @@ function makePicker(pre, cfg) {
     clearTimeout(timer);
     timer = setTimeout(load, 700);
   };
-  return { load, loadSoon, resetSearch: () => (search.value = '') };
+  const choose = (id) => {
+    setTarget(id);
+    search.value = '';
+    render();
+  };
+  return { load, loadSoon, choose, list: () => list, resetSearch: () => (search.value = '') };
 }
 
 const chatPicker = makePicker('model', {
-  target: () => $($('provider').value + 'Model'),
+  target: () => $($('provider').value + 'Model') || { value: '' },
   fetch: () => listModels($('provider').value, read(), 'chat'),
   replaceMissing: () => $('provider').value === 'ollama',
+  skip: () => !$('provider').value,
   customUrl: () => ['compat', 'ollama', 'litellm'].includes($('provider').value),
+  onChange: () => setTimeout(() => {
+    renderRecs();
+    renderQuality();
+  }),
 });
 const sttPicker = makePicker('stt', {
+  autoPick: true, // speech-to-text has a sensible default per service
   target: () => $('sttModel'),
   fetch: () => listModels($('sttProvider').value, read(), 'stt'),
   customUrl: () => ['custom', 'litellm'].includes($('sttProvider').value),

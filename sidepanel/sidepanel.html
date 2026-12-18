@@ -18,15 +18,15 @@
   <section class="controls">
     <div class="row">
       <select id="source" title="Where the words come from">
-        <option value="captions">Meet captions (free)</option>
-        <option value="audio">Tab audio + mic (speech-to-text)</option>
+        <option value="captions">Live captions (free transcript): Meet or YouTube</option>
+        <option value="audio">AI transcription: tab audio + mic</option>
       </select>
       <button id="startBtn" class="primary">Start</button>
     </div>
     <div id="infobar" class="infobar" title="What is running right now. Click to change it in Settings.">
       <span id="pillState" class="pill state">Idle</span>
       <span id="pillSource" class="pill"></span>
-      <span id="pillModel" class="pill model"></span>
+      <span id="pillModel" class="pill model" title="AI model for transcript → notes"></span>
       <span id="pillStyle" class="pill"></span>
     </div>
     <div id="hearing" class="hearing hidden"></div>
@@ -76,6 +76,12 @@
   <details id="transcriptBox">
     <summary>Live transcript <span id="transcriptCount" class="muted"></span></summary>
     <div id="transcript" class="transcript"></div>
+  </details>
+
+  <details id="debugBox">
+    <summary>Debug log <span class="muted">(what happened, step by step)</span></summary>
+    <div class="row small"><button id="debugCopy" class="link">Copy log</button><button id="debugClear" class="link">Clear</button></div>
+    <div id="debugLog" class="debuglog"></div>
   </details>
 
   <footer id="status" class="muted"></footer>
