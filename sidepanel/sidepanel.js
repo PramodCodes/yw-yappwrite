@@ -26,6 +26,7 @@ let boundTabId = Number(params.get('tab')) || null;
 let passive = false;
 
 const STABLE_MS = 1500; // a caption that hasn't changed for this long is treated as settled
+const UPDATE_TIMEOUT_MS = 60000; // a live update that takes longer is abandoned and retried
 const LONG_PARTIAL = 120; // send part of a long, still-running caption once it gets this long
 
 let settings;
@@ -429,13 +430,27 @@ async function runUpdate({ force = false } = {}) {
     // Live notes always append, so they never fight the user's typing. 'rewrite' runs once at Stop (finalRewrite).
     // Stream new lines straight into the bottom of the notes as the model writes them.
     const live = liveAppender();
-    const reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update });
-    live.finish(isNothing(reply) ? '' : reply.trim());
+    // A model that never answers would block every later update, so give up after a while and retry.
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), UPDATE_TIMEOUT_MS);
+    let reply;
+    try {
+      reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update, signal: ac.signal });
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        throw new Error(`${modelLabel(settings)} took over ${UPDATE_TIMEOUT_MS / 1000} s to answer, so this update was skipped and will be retried. A faster model or the Economical speed in Settings helps.`);
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+    const nothing = isNothing(reply) || !reply.trim();
+    live.finish(nothing ? '' : reply.trim());
     batch.marks.forEach(([e, len]) => (e.sent = len));
     banner('');
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     el.lastUpdate.textContent = `Last update ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })} · took ${secs}s`;
-    setStatus('');
+    setStatus(nothing ? `The model found nothing worth noting in the last ${batch.text.split(/\s+/).length} words.` : '');
     refreshPreview();
     scheduleSave();
   } catch (e) {

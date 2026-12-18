@@ -72,6 +72,29 @@
     return { speaker: speaker || 'Speaker', text: text.replace(/\s+/g, ' ').trim() };
   }
 
+  // Meet keeps a long turn in one caption block but drops its older sentences from the page as the
+  // speaker goes on, and it rewrites the last few words while recognising them. Merge what is on screen
+  // into the full text of the turn so the side panel sees one steadily growing text.
+  const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+  function mergeTurn(full, shown) {
+    if (!full) return shown;
+    const O = full.split(' ');
+    const N = shown.split(' ');
+    const o = O.map(norm);
+    const n = N.map(norm);
+    // Usual case: same start, so the screen holds the whole turn (grown or corrected).
+    if (n[0] === o[0] && (n.length < 2 || o.length < 2 || n[1] === o[1])) return shown;
+    // Front trimmed: find where the screen starts inside what we have. The overlap must run to the end
+    // of what we have, allowing the last few words to have been corrected.
+    for (let p = 1; p < O.length; p++) {
+      let m = 0;
+      while (p + m < O.length && m < N.length && o[p + m] === n[m]) m++;
+      const left = O.length - p - m;
+      if (m >= Math.min(2, N.length) && left <= 3 && (left === 0 || m >= 2)) return O.slice(0, p).concat(N).join(' ');
+    }
+    return full + ' ' + shown;
+  }
+
   function scan() {
     if (!capturing) return;
     const region = findRegion();
@@ -99,10 +122,11 @@
       }
       present.add(rec.id);
       live.set(rec.id, { el: item, rec });
-      if (text !== rec.last || speaker !== rec.speaker) {
-        rec.last = text;
+      if (text !== rec.shown || speaker !== rec.speaker) {
+        rec.shown = text;
+        rec.last = mergeTurn(rec.last, text);
         rec.speaker = speaker;
-        send({ type: 'mvn-caption', id: rec.id, speaker, text, final: false });
+        send({ type: 'mvn-caption', id: rec.id, speaker, text: rec.last, final: false });
       }
     }
     finalizeMissing(present);
@@ -113,7 +137,7 @@
       if (!present.has(id)) {
         // A removed block keeps its children, so read it one last time to catch words added just before removal.
         const { speaker, text } = readItem(el);
-        if (text) rec.last = text;
+        if (text && text !== rec.shown) rec.last = mergeTurn(rec.last, text);
         send({ type: 'mvn-caption', id, speaker: rec.speaker || speaker, text: rec.last, final: true });
         live.delete(id);
       }
