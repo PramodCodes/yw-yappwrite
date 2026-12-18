@@ -43,31 +43,12 @@ fillProviders('');
 fillSttProviders('groq');
 for (const [value, { label }] of Object.entries(SPEEDS)) $('speed').add(new Option(label, value));
 
-// AI providers that can also turn audio into text with the same key. Others need a transcription service.
-const SAME_STT = { openai: 'openai', litellm: 'litellm' };
-
 function showGroups() {
   const p = $('provider').value;
   document.querySelectorAll('[data-provider]').forEach((g) => g.classList.toggle('show', g.dataset.provider === p));
-  const local = radio('notesWhere') === 'local';
-  // Transcription uses the AI provider itself when it can; otherwise a small extra picker appears.
-  const same = SAME_STT[p];
-  if (same && $('sttProvider').value !== same) {
-    fillSttProviders(same);
-    $('sttProvider').dispatchEvent(new Event('change'));
-    return; // the change handler calls showGroups again
-  }
   const s = $('sttProvider').value;
-  const name = p ? (NOTES_LABELS[radio('notesWhere')]?.[p] || providerName(p)) : '';
-  $('sttSame').textContent = !p
-    ? 'Choose an AI provider above first.'
-    : same
-      ? `Uses your ${name} provider and key for transcription too. Nothing else to set up.`
-      : local
-        ? `${name} can't turn audio into text, so AI transcription needs a local Whisper server:`
-        : `${name} can't turn audio into text, so pick a transcription service for AI transcription:`;
-  const pickStt = !!p && !same;
-  $('sttTranscribeParts').classList.toggle('hidden', !p);
+  const local = radio('notesWhere') === 'local';
+  $('sttWhereLabel').textContent = !radio('notesWhere') ? 'Cloud / Local' : local ? 'Local' : 'Cloud';
   // Model, quality and test only appear once a provider is chosen.
   const chosen = !!p;
   $('provider').closest('label').classList.toggle('hidden', !radio('notesWhere'));
@@ -75,8 +56,8 @@ function showGroups() {
   $('testLlm').closest('.row').classList.toggle('hidden', !chosen);
   if (!chosen) $('modelQuality').classList.add('hidden');
   $('noModel').classList.toggle('hidden', chosen);
-  $('sttProviderRow').classList.toggle('hidden', local || !pickStt);
-  $('sttRecommend').classList.toggle('hidden', local || !pickStt);
+  $('sttProviderRow').classList.toggle('hidden', local);
+  $('sttRecommend').classList.toggle('hidden', local);
   $('audioSettings').classList.toggle('hidden', radio('source') !== 'audio');
   // OpenAI and LiteLLM credentials are entered once: under Notes AI when the notes use that provider too.
   for (const [id, name] of [['openai', 'OpenAI key'], ['litellm', 'LiteLLM proxy URL and key']]) {
@@ -84,7 +65,7 @@ function showGroups() {
     const shared = p === id;
     g.querySelector('.shared-field').classList.toggle('hidden', shared);
     const note = g.querySelector('.shared-note');
-    note.textContent = shared ? `Uses the ${name} you entered under AI provider above.` : '';
+    note.textContent = shared ? `Uses the ${name} you entered under AI model above.` : '';
     note.classList.toggle('hidden', !shared);
   }
   document.querySelectorAll('[data-stt]').forEach((g) => g.classList.toggle('show', g.dataset.stt === s));

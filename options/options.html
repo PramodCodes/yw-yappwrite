@@ -36,20 +36,8 @@
     </section>
 
     <section>
-      <h2>2 · Listening and AI</h2>
-      <div class="cards">
-        <label class="card"><input type="radio" name="source" value="captions" />
-          <b>Live captions</b> <span class="tag">free transcript</span>
-          <span class="muted">Reads the captions of a Google Meet call or a YouTube video. Meet gives speaker names. Nothing to set up.</span>
-          <span class="muted">Notes still use the AI provider below (free only with a local model like Ollama).</span></label>
-        <label class="card"><input type="radio" name="source" value="audio" />
-          <b>AI transcription</b>
-          <span class="muted">Records the tab's audio (any site, also videos without captions) and turns speech into text with your AI provider below.</span></label>
-      </div>
-      <p class="hint">You can also switch this in the side panel. Either way, the words go to the AI provider below.</p>
-
-      <h3>AI provider</h3>
-      <p class="hint">One provider for everything: it writes the notes, and with AI transcription it also turns the audio into text when it can.</p>
+      <h2>2 · AI model</h2>
+      <p class="hint">One choice for everything: the notes model below is used with both Live captions and AI transcription.</p>
       <div class="seg" role="radiogroup" aria-label="Where the AI runs">
         <label><input type="radio" name="notesWhere" value="cloud" /> Cloud</label>
         <label><input type="radio" name="notesWhere" value="local" /> Local (on your computer)</label>
@@ -106,11 +94,23 @@
       <input type="hidden" id="compatModel" /><input type="hidden" id="litellmModel" /><input type="hidden" id="openrouterModel" /><input type="hidden" id="ollamaModel" />
       <div id="modelQuality" class="quality hidden"></div>
       <div class="row"><button id="testLlm">Test model</button><span id="testLlmResult" class="muted"></span></div>
+    </section>
+
+    <section>
+      <h2>3 · How the words are captured</h2>
+      <div class="cards">
+        <label class="card"><input type="radio" name="source" value="captions" />
+          <b>Live captions</b> <span class="tag">free transcript</span>
+          <span class="muted">Reads the captions of a Google Meet call or a YouTube video. Meet gives speaker names. Nothing to set up.</span>
+          <span class="muted">Notes still use the AI model above (free only with a local model like Ollama).</span></label>
+        <label class="card"><input type="radio" name="source" value="audio" />
+          <b>AI transcription</b>
+          <span class="muted">Records the tab's audio (any site, also videos without captions) and turns speech into text with an AI service.</span></label>
+      </div>
+      <p class="hint">You can also switch this in the side panel. Either way, the words go to the AI model above.</p>
 
       <div id="audioSettings">
-        <h3>Transcription</h3>
-        <p id="sttSame" class="hint"></p>
-        <div id="sttTranscribeParts">
+        <p class="hint">AI transcription also needs a speech-to-text service. It follows the <span id="sttWhereLabel">Cloud</span> choice above.</p>
         <label id="sttProviderRow">Speech-to-text service <select id="sttProvider"></select></label>
         <p id="sttRecommend" class="hint recommend"><b>★ Recommended: Deepgram, AssemblyAI and Groq Whisper.</b> Deepgram and AssemblyAI stream live, so words appear as they are spoken; Groq is the cheapest and still fast.</p>
       <div class="group" data-stt="groq"><label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" /></label>
@@ -147,7 +147,6 @@
         <label class="check"><input id="includeMic" type="checkbox" /> Include my microphone (your own voice)</label>
       </div>
       <p class="hint">Use headphones with the mic on, or others' voices are picked up twice.</p>
-        </div>
     </div>
     </section>
 

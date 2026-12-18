@@ -47,4 +47,3 @@ button.primary { background:var(--accent); border-color:var(--accent); color:#ff
 .quality { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 6px 0 12px; font-size: 13px; }
 .quality .stars { color: #e8a200; letter-spacing: 1px; }
 .quality .warn { color: #b06000; }
-h3 { font-size: 13.5px; margin: 14px 0 6px; }
