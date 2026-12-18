@@ -27,6 +27,13 @@
         </select>
       </label>
       <p class="hint">Live notes always append, so they never overwrite what you type. With the second option, Stop also tidies the whole page once using the full transcript (↶ undoes it).</p>
+      <label>Refine and rewrite use
+        <select id="refineSource">
+          <option value="transcript">Notes + transcript: the AI may add facts from what was said</option>
+          <option value="notes">Notes only: your notes are the source of truth, the transcript is not sent</option>
+        </select>
+      </label>
+      <p class="hint">Applies to the Refine box, the quick buttons (Summarize, Shorter…) and the rewrite at Stop. "Notes only" keeps your own edits and never adds anything you deleted; it also sends much less text.</p>
       <label>Update speed <select id="speed"></select></label>
       <div id="speedCustom" class="two">
         <label>Update every (seconds) <input id="updateSeconds" type="number" min="2" max="300" /></label>
