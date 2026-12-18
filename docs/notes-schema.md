@@ -141,7 +141,7 @@ Schema:
         },
         "previous_reply_start": {
           "type": "string",
-          "maxLength": 600
+          "maxLength": 300
         }
       }
     }
@@ -229,7 +229,7 @@ Schema:
         },
         "previous_reply_start": {
           "type": "string",
-          "maxLength": 600
+          "maxLength": 300
         }
       }
     }
@@ -347,7 +347,7 @@ Schema:
     "notes": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 60000,
+      "maxLength": 30000,
       "description": "The complete revised notes, in Markdown."
     }
   }
