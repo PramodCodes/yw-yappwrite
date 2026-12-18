@@ -1,7 +1,8 @@
 import { loadSettings, modelLabel, modelReady, sttConfig } from '../lib/settings.js';
 import * as dlog from '../lib/log.js';
-import { complete } from '../lib/llm.js';
-import { appendPrompt, refinePrompt, isNothing } from '../lib/prompts.js';
+import { appendPrompt, refinePrompt } from '../lib/prompts.js';
+import { completeJSON } from '../lib/structured.js';
+import { partialItems, itemsToMarkdown } from '../lib/notes-schema.js';
 import { AudioTranscriber } from '../lib/audio.js';
 import { StreamingTranscriber } from '../lib/stream-stt.js';
 import { renderMarkdown } from '../lib/markdown.js';
@@ -33,6 +34,7 @@ const RETRY_WAIT_MS = [2000, 5000]; // pause before the 2nd and 3rd try
 
 /** Timeouts, rate limits, server errors and network failures are worth retrying; bad keys or models are not. */
 function isRetryable(e) {
+  if (e?.name === 'SchemaError') return false; // already retried once with the validation error
   if (e?.name === 'AbortError') return true;
   if (e?.status) return e.status === 408 || e.status === 429 || e.status >= 500;
   return /Could not reach|network|Failed to fetch|overloaded|timeout/i.test(e?.message || '');
@@ -460,14 +462,24 @@ async function runUpdate({ force = false } = {}) {
     // before showing an error. Nothing from the transcript is lost: it is only marked done on success.
     let live;
     let reply;
+    const prompt = appendPrompt(args);
+    // Show complete items while the JSON reply is still streaming.
+    const onDelta = (raw) => live.update(itemsToMarkdown(partialItems(raw)));
+    const onRetry = (errors) => {
+      live.discard();
+      live = liveAppender();
+      setWorking(true, '↻ fixing format…');
+      setStatus(`The model's reply didn't match the notes format (${errors[0]}). Asking it once more with the error.`);
+    };
     for (let attempt = 1; ; attempt++) {
       live = liveAppender();
       dlog.info('model', `call ${attempt}/${UPDATE_ATTEMPTS}`, { model: modelLabel(settings) });
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), UPDATE_TIMEOUT_MS);
       try {
-        reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update, signal: ac.signal });
-        dlog.info('model', `answered in ${((performance.now() - t0) / 1000).toFixed(1)} s`, { replyChars: reply.length });
+        const value = await completeJSON({ ...prompt, settings, effort: 'low', onDelta, onRetry, signal: ac.signal });
+        reply = itemsToMarkdown(value.items);
+        dlog.info('model', `answered in ${((performance.now() - t0) / 1000).toFixed(1)} s`, { items: value.items.length });
         break;
       } catch (e) {
         live.discard(); // take back half-written lines, so the retry doesn't repeat them
@@ -487,7 +499,7 @@ async function runUpdate({ force = false } = {}) {
         clearTimeout(timer);
       }
     }
-    const nothing = isNothing(reply) || !reply.trim();
+    const nothing = !reply.trim();
     dlog.info('notes', nothing ? 'model found nothing worth noting' : `notes written:\n${reply.trim()}`);
     live.finish(nothing ? '' : reply.trim());
     batch.marks.forEach(([e, len]) => (e.sent = len));
@@ -498,6 +510,7 @@ async function runUpdate({ force = false } = {}) {
     refreshPreview();
     scheduleSave();
   } catch (e) {
+    setStatus('');
     showError(e);
   } finally {
     busy = false;
@@ -612,7 +625,7 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
   el.notes.readOnly = true;
   el.refineBtn.disabled = true;
   try {
-    const reply = await complete({
+    const value = await completeJSON({
       ...refinePrompt({
         notes: el.notes.value,
         context: el.context.value,
@@ -624,8 +637,10 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
       settings,
       effort: 'medium',
       onDelta: (t) => setWorking(true, `✎ ${label}… ${t.length} chars`),
+      onRetry: (errors) => setStatus(`The model's reply didn't match the notes format (${errors[0]}). Asking it once more with the error.`),
+      stage: 'notes',
     });
-    if (!reply.trim()) throw new Error('The model returned an empty reply.');
+    const reply = value.notes;
     pushUndo();
     el.notes.value = reply.trim() + '\n';
     if (!keepInput) el.refineInput.value = '';
