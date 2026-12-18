@@ -364,6 +364,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (!capture || capture.kind !== 'captions' || sender.tab?.id !== capture.tabId) return;
   if (msg.type === 'mvn-caption') upsertEntry(msg);
   if (msg.type === 'mvn-caption-status') {
+    capture.heard = true;
     if (msg.status === 'no-captions') {
       const site = CAPTION_SITES[capture.site];
       banner('Waiting for captions. ' + site.cc);
@@ -599,6 +600,13 @@ async function start() {
       capture = null;
       return showError(new Error(`Could not connect to the ${name} tab: ${e.message}. Reload the ${name} tab and try again.`));
     }
+    // Never fail silently: if the page's caption reader doesn't answer, say what to do.
+    const started = capture;
+    setTimeout(() => {
+      if (capture === started && !capture.heard) {
+        banner(`The ${name} tab isn't answering. Reload the ${name} tab (and the extension, if you just updated it), then press Start again.`, 'error');
+      }
+    }, 4000);
   } else {
     const stt = sttConfig(settings);
     const Transcriber = stt.streaming ? StreamingTranscriber : AudioTranscriber;
