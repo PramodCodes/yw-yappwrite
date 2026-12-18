@@ -27,6 +27,15 @@ let passive = false;
 
 const STABLE_MS = 1500; // a caption that hasn't changed for this long is treated as settled
 const UPDATE_TIMEOUT_MS = 60000; // a live update that takes longer is abandoned and retried
+const UPDATE_ATTEMPTS = 3; // tries per live update before an error is shown
+const RETRY_WAIT_MS = [2000, 5000]; // pause before the 2nd and 3rd try
+
+/** Timeouts, rate limits, server errors and network failures are worth retrying; bad keys or models are not. */
+function isRetryable(e) {
+  if (e?.name === 'AbortError') return true;
+  if (e?.status) return e.status === 408 || e.status === 429 || e.status >= 500;
+  return /Could not reach|network|Failed to fetch|overloaded|timeout/i.test(e?.message || '');
+}
 const LONG_PARTIAL = 120; // send part of a long, still-running caption once it gets this long
 
 let settings;
@@ -429,20 +438,33 @@ async function runUpdate({ force = false } = {}) {
   try {
     // Live notes always append, so they never fight the user's typing. 'rewrite' runs once at Stop (finalRewrite).
     // Stream new lines straight into the bottom of the notes as the model writes them.
-    const live = liveAppender();
-    // A model that never answers would block every later update, so give up after a while and retry.
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), UPDATE_TIMEOUT_MS);
+    // Retry a timed-out or temporarily failing call (rate limit, server error, network) a few times
+    // before showing an error. Nothing from the transcript is lost: it is only marked done on success.
+    let live;
     let reply;
-    try {
-      reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update, signal: ac.signal });
-    } catch (e) {
-      if (e.name === 'AbortError') {
-        throw new Error(`${modelLabel(settings)} took over ${UPDATE_TIMEOUT_MS / 1000} s to answer, so this update was skipped and will be retried. A faster model or the Economical speed in Settings helps.`);
+    for (let attempt = 1; ; attempt++) {
+      live = liveAppender();
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), UPDATE_TIMEOUT_MS);
+      try {
+        reply = await complete({ ...appendPrompt(args), settings, effort: 'low', onDelta: live.update, signal: ac.signal });
+        break;
+      } catch (e) {
+        live.discard(); // take back half-written lines, so the retry doesn't repeat them
+        const timedOut = e.name === 'AbortError';
+        const why = timedOut ? `no answer in ${UPDATE_TIMEOUT_MS / 1000} s` : e.message;
+        if (!isRetryable(e) || attempt >= UPDATE_ATTEMPTS) {
+          if (!isRetryable(e)) throw e;
+          throw new Error(`${modelLabel(settings)} failed ${UPDATE_ATTEMPTS} times (${why}). The transcript is kept and the next update will try again. A faster model or the Economical speed in Settings helps.`);
+        }
+        const wait = RETRY_WAIT_MS[attempt - 1] ?? 5000;
+        setWorking(true, `↻ retrying ${attempt + 1}/${UPDATE_ATTEMPTS}…`);
+        setStatus(`${timedOut ? 'The model took too long' : 'The model call failed'} (${why}). Retrying in ${wait / 1000} s…`);
+        await new Promise((r) => setTimeout(r, wait));
+        setWorking(true);
+      } finally {
+        clearTimeout(timer);
       }
-      throw e;
-    } finally {
-      clearTimeout(timer);
     }
     const nothing = isNothing(reply) || !reply.trim();
     live.finish(nothing ? '' : reply.trim());
@@ -492,6 +514,16 @@ function liveAppender() {
       if (!text || 'NOTHING'.startsWith(text.trim().toUpperCase())) return;
       shown = text;
       write(base + sep + text);
+    },
+    // Removes what was streamed in so far, after a failed call.
+    discard() {
+      if (!shown) return;
+      if (ta.value === lastWritten) write(before());
+      else {
+        const at = ta.value.lastIndexOf(shown);
+        if (at >= 0) ta.value = ta.value.slice(0, at).replace(/\s+$/, '') + '\n' + ta.value.slice(at + shown.length).replace(/^\s+/, '');
+      }
+      shown = '';
     },
     finish(reply) {
       if (!reply && !shown) return;
