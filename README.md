@@ -14,7 +14,7 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 Settings has three sections:
 
 1. **How notes are written:** standing instructions, names and terms to spell right, Append or Rewrite at Stop, and update speed. These apply to every session.
-2. **AI model:** Cloud or Local, then the provider and model that write the notes. It's used with both capture modes. Nothing is preselected: until you choose a model, the panel says "No notes model chosen".
+2. **AI model for transcript → notes:** Cloud or Local, then the provider and model that turn the transcript into notes. It's used with both capture modes. Nothing is preselected: until you choose a model, the panel says "No notes model chosen".
 3. **How the words are captured:** **Live captions** (Meet or YouTube captions, free transcript) or **AI transcription** (tab audio), which has its own speech-to-text service, because not every notes model can transcribe audio.
 
 
@@ -51,7 +51,7 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 
 > **Recommended for audio transcription: Deepgram, AssemblyAI and Groq Whisper** (marked ★ in Settings). Deepgram and AssemblyAI stream live; Groq is the cheapest and still fast. OpenAI, LiteLLM and local Whisper also work, but they are slower or cost more.
 
-- **Captions (default, free):** on **Google Meet**, uses Meet's own live captions, so you get speaker names for everyone including you. On a **YouTube** video or live stream, reads the video's captions (CC), including auto-generated ones; it turns CC on if it's off and skips ads. No speech-to-text costs (notes still use your AI model, so they're free only with a local model like Ollama). Captions must exist for the video or your Meet language; otherwise use Tab audio.
+- **Captions (default, free):** on **Google Meet**, uses Meet's own live captions, so you get speaker names for everyone including you. On a **YouTube** video or live stream, reads the video's captions (CC), including auto-generated ones; it turns CC on if it's off and skips ads. No speech-to-text costs (notes still use your transcript-to-notes AI, so they're free only with a local model like Ollama). Captions must exist for the video or your Meet language; otherwise use Tab audio.
 - **Tab audio + mic (AI transcription):** if you opened the panel from the extension icon (or **Alt+Shift+N**) on that tab, it starts quietly. Otherwise Chrome shows its "Share a tab" picker: pick the tab and keep **Also share tab audio** on. It captures the tab's audio plus your microphone and sends it to the speech-to-text service you pick in Settings:
   - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
   - **Groq Whisper**, **OpenAI**, a **LiteLLM proxy**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.

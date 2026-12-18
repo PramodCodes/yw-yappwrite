@@ -65,7 +65,7 @@ function showGroups() {
     const shared = p === id;
     g.querySelector('.shared-field').classList.toggle('hidden', shared);
     const note = g.querySelector('.shared-note');
-    note.textContent = shared ? `Uses the ${name} you entered under AI model above.` : '';
+    note.textContent = shared ? `Uses the ${name} you entered under "AI model for transcript → notes" above.` : '';
     note.classList.toggle('hidden', !shared);
   }
   document.querySelectorAll('[data-stt]').forEach((g) => g.classList.toggle('show', g.dataset.stt === s));
@@ -147,7 +147,7 @@ function renderRecs() {
   const list = chatPicker.list();
   const recs = recommendModels(list, k, provider);
   const head = document.createElement('div');
-  if (!provider) head.textContent = `${preset.hint} Choose a notes model under AI model to see recommendations.`;
+  if (!provider) head.textContent = `${preset.hint} Choose a model under "AI model for transcript → notes" to see recommendations.`;
   else if (!list.length) head.textContent = `${preset.hint} Add your key above to see recommended models.`;
   else if (!recs.length) head.textContent = `${preset.hint} No obvious match in your ${providerName(provider)} models; any model will work.`;
   else head.textContent = `${preset.hint} Recommended from your ${providerName(provider)} models:`;

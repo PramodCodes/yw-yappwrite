@@ -918,6 +918,6 @@ window.addEventListener('pagehide', () => saveSession());
   }
   const key = settings[settings.provider + 'Key'];
   if (!passive && settings.provider !== 'ollama' && settings.provider !== 'compat' && settings.provider !== 'litellm' && !key) {
-    banner('Pick your AI model and add an API key (or use local Ollama) to start. <button data-act="settings">Open settings</button>');
+    banner('Pick your AI model for transcript → notes and add an API key (or use local Ollama) to start. <button data-act="settings">Open settings</button>');
   }
 })();

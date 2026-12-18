@@ -8,7 +8,7 @@
 <body>
   <main>
     <h1>Meet Voice Notes settings</h1>
-    <p class="muted">Keys are stored only in this browser (chrome.storage.local) and sent only to the provider you pick. Start at the top: how notes are written and the AI model apply to every session.</p>
+    <p class="muted">Keys are stored only in this browser (chrome.storage.local) and sent only to the provider you pick. Start at the top: how notes are written and the transcript-to-notes AI apply to every session.</p>
 
     <section>
       <h2>1 · How notes are written</h2>
@@ -36,7 +36,7 @@
     </section>
 
     <section>
-      <h2>2 · AI model</h2>
+      <h2>2 · AI model for transcript → notes</h2>
       <p class="hint">One choice for everything: the notes model below is used with both Live captions and AI transcription.</p>
       <div class="seg" role="radiogroup" aria-label="Where the AI runs">
         <label><input type="radio" name="notesWhere" value="cloud" /> Cloud</label>
@@ -102,12 +102,12 @@
         <label class="card"><input type="radio" name="source" value="captions" />
           <b>Live captions</b> <span class="tag">free transcript</span>
           <span class="muted">Reads the captions of a Google Meet call or a YouTube video. Meet gives speaker names. Nothing to set up.</span>
-          <span class="muted">Notes still use the AI model above (free only with a local model like Ollama).</span></label>
+          <span class="muted">Notes still use the transcript-to-notes AI above (free only with a local model like Ollama).</span></label>
         <label class="card"><input type="radio" name="source" value="audio" />
           <b>AI transcription</b>
           <span class="muted">Records the tab's audio (any site, also videos without captions) and turns speech into text with an AI service.</span></label>
       </div>
-      <p class="hint">You can also switch this in the side panel. Either way, the words go to the AI model above.</p>
+      <p class="hint">You can also switch this in the side panel. Either way, the transcript goes to the transcript-to-notes AI above.</p>
 
       <div id="audioSettings">
         <p class="hint">AI transcription also needs a speech-to-text service. It follows the <span id="sttWhereLabel">Cloud</span> choice above.</p>
