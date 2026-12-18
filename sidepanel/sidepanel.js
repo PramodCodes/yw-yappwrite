@@ -1,6 +1,6 @@
 import { loadSettings, modelLabel, modelReady, sttConfig } from '../lib/settings.js';
 import * as dlog from '../lib/log.js';
-import { appendPrompt, refinePrompt } from '../lib/prompts.js';
+import { appendPrompt, refinePrompt, FINAL_REWRITE } from '../lib/prompts.js';
 import { completeJSON, testing } from '../lib/structured.js';
 import { partialItems, itemsToMarkdown } from '../lib/notes-schema.js';
 import { AudioTranscriber } from '../lib/audio.js';
@@ -611,10 +611,6 @@ setInterval(() => {
   }
 }, 1000);
 
-const FINAL_REWRITE =
-  'The meeting has ended. Rewrite these notes into a clean final version: merge duplicate points, group them under ' +
-  'clear topic headings in a sensible order, and fix anything the transcript shows was misheard. Keep every fact, ' +
-  'decision and action item, and keep anything I wrote by hand.';
 
 async function refine(instruction, { label = 'refining', done = 'Notes refined. Use ↶ to undo.', keepInput = false } = {}) {
   instruction = instruction.trim();

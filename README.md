@@ -56,6 +56,16 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
   - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
   - **Groq Whisper**, **OpenAI**, a **LiteLLM proxy**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
 
+## Measuring models (baseline benchmark)
+
+To compare notes models on quality, valid JSON, speed and cost, run the benchmark. It sends a fixed set of tasks (append a transcript chunk, Refine: shorter, rewrite at Stop) on two sample transcripts, using the extension's own prompts and schema checks:
+
+```sh
+OPENROUTER_API_KEY=sk-or-... node bench/run.mjs
+```
+
+It prints one table: Success %, Valid JSON first try %, Valid after retry %, Avg latency and Avg cost per run, for each task and model. Raw logs go to `bench/results/`. The method, metrics and options are described in [docs/benchmark.md](docs/benchmark.md).
+
 ## Privacy
 
 API keys and notes are kept in this browser only (`chrome.storage.local`). Transcript text goes only to the model provider you pick; with Ollama/LM Studio nothing leaves your computer (the "Tab audio" source still sends audio to the speech-to-text server you choose, which can also be local).

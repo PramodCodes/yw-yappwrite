@@ -1,0 +1,35 @@
+{
+  "id": "meeting-sync",
+  "title": "Team meeting: weekly product sync (live captions, misheard product name)",
+  "context": "Weekly product sync",
+  "vocabulary": "Yapp Writer\nPriya\nMarco\nLena",
+  "transcript": [
+    "Priya: Morning everyone. Three things today: the beta date, the cloud budget, and testers.",
+    "Marco: Quick win first. After the caching change, p95 latency for yap rider dropped from 1.2 seconds to 800 milliseconds.",
+    "Priya: Nice. On the beta, I'd like to lock the date. Can we ship the beta on January 15?",
+    "Lena: That works if we skip Safari for now. Safari tab audio is still broken.",
+    "Priya: Okay, decision: beta ships January 15 and Safari is out of scope for the beta.",
+    "Priya: Budget. Finance approved 4,200 dollars a month for cloud in Q1.",
+    "Marco: That covers the transcription servers with some room to spare.",
+    "Lena: For testers I can reach out to the lecture group. Twenty people should be enough for the first round.",
+    "Priya: Great, Lena, please contact 20 beta testers by Friday the 9th.",
+    "Priya: Marco, can you write the migration script for the old notes format? By Tuesday would be ideal.",
+    "Marco: Yes, Tuesday is fine.",
+    "Lena: Open question: do we keep the free tier during the beta? Let's decide next week.",
+    "Priya: Agreed. Thanks all."
+  ],
+  "notes_before": "### Updates\n- Caching change: p95 latency for Yapp Writer down from 1.2 s to 800 ms\n- p95 latency is now 800 ms\n\n### Beta\n- **Decision:** beta ships January 15\n- **Decision:** Safari is out of scope for the beta (tab audio still broken)\n\n### Budget\n- Finance approved $4,200/month for cloud in Q1\n- Covers the transcription servers with room to spare\n\n### Testers\n- Lena will reach out to the lecture group; 20 people for the first round\n\nMY NOTE: check the invoice before the 9th\n\n- [ ] **Lena**: contact 20 beta testers by Friday the 9th\n- [ ] **Marco**: write the migration script for the old notes format by Tuesday\n- ❓ Keep the free tier during the beta? Decide next week",
+  "facts": [
+    { "name": "beta date", "any": ["january 15", "jan 15", "15 january", "jan. 15"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "Safari dropped", "any": ["safari"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "budget amount", "any": ["4,200", "4200", "4.2k"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "Marco owns migration", "any": ["re:marco[^\\n]*migration", "re:migration[^\\n]*marco"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "migration due Tuesday", "any": ["tuesday"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "Lena owns testers", "any": ["re:lena[^\\n]*(20|twenty)", "re:(20|twenty)[^\\n]*lena"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "latency number", "any": ["800"], "tasks": ["append", "rewrite"] },
+    { "name": "product name spelled right", "any": ["yapp writer"], "tasks": ["append", "rewrite"] },
+    { "name": "open question kept", "any": ["free tier"], "tasks": ["append", "rewrite"] },
+    { "name": "hand-written note kept", "any": ["invoice"], "tasks": ["rewrite"] }
+  ],
+  "forbidden": ["yap rider", "january 5", "$42,000", "42,000"]
+}

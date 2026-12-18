@@ -1,0 +1,35 @@
+{
+  "id": "lecture-eigenvalues",
+  "title": "Linear algebra lecture: eigenvalues (live captions, one misheard name)",
+  "context": "Linear algebra, week 7",
+  "vocabulary": "Gershgorin\nOkafor",
+  "transcript": [
+    "Dr. Okafor: Okay, let's get started. Today is eigenvalues and eigenvectors.",
+    "Dr. Okafor: Quick admin first. The midterm has moved from November 5 to November 12, same room.",
+    "Dr. Okafor: An eigenvector of a square matrix A is a non-zero vector v where A times v is just a scaled copy of v. So A v equals lambda v, and lambda is the eigenvalue.",
+    "Dr. Okafor: To find them we rewrite that as A minus lambda I, times v, equals zero. That only has a non-zero solution when the determinant of A minus lambda I is zero.",
+    "Dr. Okafor: That equation, determinant of A minus lambda I equals zero, is called the characteristic equation.",
+    "Student: Is the characteristic polynomial the same thing?",
+    "Dr. Okafor: Good question. The polynomial is the left side; the equation sets it to zero. Its roots are the eigenvalues.",
+    "Dr. Okafor: Example. Take the matrix with rows 2 1 and 1 2. The characteristic equation is lambda squared minus 4 lambda plus 3 equals zero, so the eigenvalues are 3 and 1.",
+    "Dr. Okafor: Two checks you should always do. The eigenvalues add up to the trace, 2 plus 2 is 4, and they multiply to the determinant, which is 3.",
+    "Dr. Okafor: For big matrices you don't solve the polynomial by hand. The Gersh gorin circle theorem gives you discs in the complex plane that must contain every eigenvalue.",
+    "Dr. Okafor: Each disc is centred on a diagonal entry, with radius equal to the sum of the absolute values of the other entries in that row.",
+    "Student: Will that be on the midterm?",
+    "Dr. Okafor: The idea yes, proofs no.",
+    "Dr. Okafor: Homework: problem set 4, problems 2 through 6. Please hand it in by Thursday."
+  ],
+  "notes_before": "### Admin\n- Midterm moved from November 5 to November 12, same room\n\n### Eigenvalues and eigenvectors\n- Eigenvector: non-zero v with A v = λ v; λ is the eigenvalue\n- Rewrite as (A − λI) v = 0\n- Non-zero solution only when det(A − λI) = 0\n- det(A − λI) = 0 is the characteristic equation\n- Characteristic polynomial = left side; its roots are the eigenvalues\n- Example: A = [[2, 1], [1, 2]] gives λ² − 4λ + 3 = 0, eigenvalues 3 and 1\n- Checks: eigenvalues add up to the trace (4) and multiply to the determinant (3)\n- Eigenvalues sum to the trace\n\n### Gershgorin circle theorem\n- For big matrices: discs in the complex plane contain every eigenvalue\n- Each disc centred on a diagonal entry, radius = sum of |other entries| in the row\n- On the midterm: the idea yes, proofs no\n\nmy note: ask about the complex plane part in office hours\n\n- [ ] **Everyone**: problem set 4, problems 2 through 6, due Thursday",
+  "facts": [
+    { "name": "midterm date", "any": ["november 12", "nov 12", "12 november", "nov. 12"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "homework set", "any": ["problem set 4", "pset 4", "problem set four", "ps4"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "homework due day", "any": ["thursday"], "tasks": ["append", "shorter", "rewrite"] },
+    { "name": "characteristic equation", "any": ["characteristic equation", "characteristic polynomial"], "tasks": ["append", "rewrite"] },
+    { "name": "determinant condition", "any": ["det(", "det (", "determinant"], "tasks": ["append", "rewrite"] },
+    { "name": "example eigenvalues", "any": ["re:\\b3\\b[^\\n]{0,20}\\b1\\b", "re:\\b1\\b[^\\n]{0,20}\\b3\\b"], "tasks": ["append", "rewrite"] },
+    { "name": "trace check", "any": ["trace"], "tasks": ["append", "rewrite"] },
+    { "name": "Gershgorin spelled right", "any": ["gershgorin"], "tasks": ["append", "rewrite"] },
+    { "name": "hand-written note kept", "any": ["office hours"], "tasks": ["rewrite"] }
+  ],
+  "forbidden": ["gersh gorin", "problem set 5", "november 21", "friday"]
+}
