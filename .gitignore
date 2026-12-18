@@ -4,3 +4,8 @@ node_modules/
 .env
 *.pem
 *.crx
+
+# Benchmark: local keys and results
+bench/.env
+bench/models.local.json
+bench/results/

@@ -56,6 +56,22 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
   - **Deepgram Nova-3** or **AssemblyAI** (STT-3.7 Realtime, Universal-3.6 Pro, Universal-Streaming): live streaming, so words appear as they are spoken and notes follow within a second or two. Optional speaker labels (Speaker 1, Speaker 2…).
   - **Groq Whisper**, **OpenAI**, a **LiteLLM proxy**, or a **local Whisper server**: 15-second clips, so text arrives in chunks. Works on any site: Zoom or Teams in the browser, YouTube, etc. No speaker names. Use headphones, otherwise others' voices are picked up twice. If your mic is blocked, the panel shows an **Allow microphone** button.
 
+## Measuring models (baseline benchmark)
+
+The debug log writes a **metrics** line for every call to the notes model, with the task, model, attempts, whether the JSON was valid first time or after the retry, latency, prompt and completion tokens, and cost. The cost is what OpenRouter charged, or an estimate from list prices for other providers.
+
+To compare models on the fixed sample transcripts:
+
+1. Pick a model in Settings. The baseline compares `deepseek/deepseek-v4.1-flash` and `qwen/qwen4-35b-a3b` on OpenRouter.
+2. In the side panel, open **Debug log**, tick **Benchmark** to show the benchmark tools, and press **Clear**.
+3. In the **Benchmark** row, choose a sample and a task, then press **Run**. Do each task 5 times per sample.
+4. Switch to the other model and repeat.
+5. Press **Copy metrics**. It copies a results table (Success %, Valid JSON first try %, Valid after retry %, Avg latency, Avg cost per run, per task and model) ready to paste.
+
+**Baseline (2026-12-18, lecture sample).** Both `deepseek/deepseek-v4.1-flash` and `qwen/qwen4-35b-a3b` passed 100% of runs, with valid JSON on the first try every time. Qwen cost about $0.00027 per run against $0.00114 for DeepSeek. DeepSeek averaged 2.1 s against 2.7 s for Qwen. The full table is under Baseline results in [docs/benchmark.md](docs/benchmark.md).
+
+The same runs can be done without the browser with `OPENROUTER_API_KEY=sk-or-... node bench/run.mjs`. The task set, the checklist used for Success %, how each metric is measured, and the results sheet are in [docs/benchmark.md](docs/benchmark.md).
+
 ## Privacy
 
 API keys and notes are kept in this browser only (`chrome.storage.local`). Transcript text goes only to the model provider you pick; with Ollama/LM Studio nothing leaves your computer (the "Tab audio" source still sends audio to the speech-to-text server you choose, which can also be local).

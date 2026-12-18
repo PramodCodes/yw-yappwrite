@@ -1,0 +1,7 @@
+{
+  "_comment": "The two models the baseline compares. provider: openrouter (key in OPENROUTER_API_KEY), anthropic, openai, gemini, compat, litellm or ollama. Prices for OpenRouter models are read live from openrouter.ai; for other providers add priceInPerM and priceOutPerM ($ per million tokens).",
+  "models": [
+    { "provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash" },
+    { "provider": "openrouter", "model": "qwen/qwen4-35b-a3b" }
+  ]
+}
