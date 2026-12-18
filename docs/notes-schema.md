@@ -12,6 +12,8 @@ The single source of truth is [`lib/notes-schema.js`](../lib/notes-schema.js). T
 | Live update | `notes.append-request/v1` | `notes.new-items/v1` | Live notes while listening |
 | Whole-page edit | `notes.refine-request/v1` | `notes.full-page/v1` | Refine box, quick buttons, Rewrite at Stop |
 
+**Refine source.** Settings › 1 · How notes are written › *Refine and rewrite use* decides whether a whole-page edit sends the transcript. **Notes + transcript** (default) includes `transcript_so_far` and the model may add facts from it. **Notes only** leaves `transcript_so_far` out of the request, and the system prompt tells the model to use only `current_notes` and add nothing new. The debug log shows `refine source: …` before each whole-page edit.
+
 ## Validation and retry
 
 1. The reply is parsed. A Markdown code fence or a stray sentence around the object is tolerated, but the object itself must be valid JSON.
@@ -160,8 +162,7 @@ Schema:
     "task",
     "reply_schema",
     "instruction",
-    "current_notes",
-    "transcript_so_far"
+    "current_notes"
   ],
   "properties": {
     "task": {
@@ -208,7 +209,7 @@ Schema:
     "transcript_so_far": {
       "type": "string",
       "maxLength": 65000,
-      "description": "The transcript so far, \"Speaker: text\" per line."
+      "description": "The transcript so far, \"Speaker: text\" per line. Left out when Settings > Refine and rewrite use is \"Notes only\"."
     },
     "format_error": {
       "type": "object",

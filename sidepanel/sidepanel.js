@@ -620,6 +620,8 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
   instruction = instruction.trim();
   if (!instruction || busy) return;
   dlog.info('notes', `${label}: ${instruction.slice(0, 80)}`);
+  const notesOnly = settings.refineSource === 'notes';
+  dlog.info('notes', `refine source: ${notesOnly ? 'notes only (transcript not sent)' : 'notes + transcript'}`);
   busy = true;
   setWorking(true, `✎ ${label}…`);
   el.notes.readOnly = true;
@@ -631,7 +633,7 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
         context: el.context.value,
         standing: settings.standingInstructions,
         vocabulary: settings.vocabulary,
-        transcript: fullTranscript(),
+        transcript: notesOnly ? null : fullTranscript(),
         instruction,
       }),
       settings,

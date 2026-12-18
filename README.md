@@ -13,7 +13,7 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 
 Settings has three sections:
 
-1. **How notes are written:** standing instructions, names and terms to spell right, Append or Rewrite at Stop, and update speed. These apply to every session.
+1. **How notes are written:** standing instructions, names and terms to spell right, Append or Rewrite at Stop, what Refine and rewrite use (**Notes + transcript**, the default, or **Notes only**, where your notes are the source of truth and the transcript isn't sent), and update speed. These apply to every session.
 2. **AI model for transcript → notes:** Cloud or Local, then the provider and model that turn the transcript into notes. It's used with both capture modes. Nothing is preselected: until you choose a model, the panel says "No notes model chosen".
 3. **How the words are captured:** **Live captions** (Meet or YouTube captions, free transcript) or **AI transcription** (tab audio), which has its own speech-to-text service, because not every notes model can transcribe audio.
 
