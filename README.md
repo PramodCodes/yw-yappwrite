@@ -9,11 +9,18 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 3. Click **Load unpacked** and pick the unzipped `meet-voice-notes` folder.
 4. Pin the extension, click its icon: the side panel opens. Click ⚙ to open Settings.
 
-## Set up a model (Settings)
+## Set up (Settings)
+
+Settings has three sections:
+
+1. **How notes are written:** standing instructions, names and terms to spell right, Append or Rewrite at Stop, and update speed. These apply to every session.
+2. **AI model:** Cloud or Local, then the provider and model that write the notes. It's used with both capture modes. Nothing is preselected: until you choose a model, the panel says "No notes model chosen".
+3. **How the words are captured:** **Live captions** (Meet or YouTube captions, free transcript) or **AI transcription** (tab audio), which has its own speech-to-text service, because not every notes model can transcribe audio.
+
 
 | Provider | What you need |
 |---|---|
-| Anthropic (Claude) | API key from console.anthropic.com. Default model `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper for live notes. |
+| Anthropic (Claude) | API key from console.anthropic.com. Haiku models are much cheaper for live notes; Opus writes the best notes. |
 | OpenAI | API key. Type any chat model name. |
 | Google Gemini | API key from aistudio.google.com. |
 | OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
