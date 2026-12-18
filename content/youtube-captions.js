@@ -30,6 +30,7 @@
 
   const status = (s) => {
     if (s === lastStatus) return;
+    console.log('[notes] youtube: ' + s);
     lastStatus = s;
     send({ type: 'mvn-caption-status', status: s });
   };
@@ -147,6 +148,7 @@
 
   function start() {
     if (capturing) return;
+    console.log('[notes] youtube: reading captions');
     capturing = true;
     lastStatus = '';
     lastShown = '';

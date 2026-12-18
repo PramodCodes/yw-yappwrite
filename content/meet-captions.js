@@ -25,6 +25,7 @@
 
   const status = (s) => {
     if (s === lastStatus) return;
+    console.log('[notes] meet: ' + s);
     lastStatus = s;
     send({ type: 'mvn-caption-status', status: s });
   };
@@ -166,6 +167,7 @@
 
   function start() {
     if (capturing) return;
+    console.log('[notes] meet: reading captions');
     capturing = true;
     lastStatus = '';
     tryEnableCaptions();
