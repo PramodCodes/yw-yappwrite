@@ -80,7 +80,9 @@
 
   <details id="debugBox">
     <summary>Debug log <span class="muted">(what happened, step by step)</span></summary>
-    <div class="row small"><button id="debugCopy" class="link">Copy log</button><button id="debugClear" class="link">Clear</button></div>
+    <div class="row small"><button id="debugCopy" class="link">Copy log</button><button id="debugClear" class="link">Clear</button>
+      <label class="muted" title="Spoils the model's next replies so you can watch the format check and the retry">Test:
+        <select id="debugSpoil"><option value="0">off</option><option value="1">invalid reply once (retry fixes it)</option><option value="2">invalid reply twice (error)</option></select></label></div>
     <div id="debugLog" class="debuglog"></div>
   </details>
 

@@ -1,7 +1,7 @@
 import { loadSettings, modelLabel, modelReady, sttConfig } from '../lib/settings.js';
 import * as dlog from '../lib/log.js';
 import { appendPrompt, refinePrompt } from '../lib/prompts.js';
-import { completeJSON } from '../lib/structured.js';
+import { completeJSON, testing } from '../lib/structured.js';
 import { partialItems, itemsToMarkdown } from '../lib/notes-schema.js';
 import { AudioTranscriber } from '../lib/audio.js';
 import { StreamingTranscriber } from '../lib/stream-stt.js';
@@ -790,6 +790,13 @@ async function stop() {
   $('debugCopy').addEventListener('click', async () => {
     await navigator.clipboard.writeText(dlog.logText());
     setStatus('Debug log copied. Paste it into a message to share it (it contains no API keys).');
+  });
+  dlog.onLog(() => {
+    if (!testing.spoilReplies && $('debugSpoil').value !== '0') $('debugSpoil').value = '0'; // used up
+  });
+  $('debugSpoil').addEventListener('change', () => {
+    testing.spoilReplies = Number($('debugSpoil').value);
+    dlog.info('test', testing.spoilReplies ? `the next ${testing.spoilReplies} model repl${testing.spoilReplies > 1 ? 'ies' : 'y'} will be spoiled on purpose` : 'test switch off');
   });
   $('debugClear').addEventListener('click', () => {
     dlog.clearLog();

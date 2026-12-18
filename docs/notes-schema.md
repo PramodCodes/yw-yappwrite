@@ -21,6 +21,16 @@ The single source of truth is [`lib/notes-schema.js`](../lib/notes-schema.js). T
 
 This one validation retry is separate from the network retries (up to 3 tries on a timeout, 429, 5xx or a dropped connection), which repeat a call that never returned a reply.
 
+## Testing the retry
+
+In the side panel, open **Debug log** and set **Test** to:
+- **invalid reply once:** the next model reply is spoiled on purpose. You should see a `reply failed … validation (attempt 1/2)` WARN, then `reply passed validation on the retry`, and the notes are written.
+- **invalid reply twice:** both tries are spoiled. You should see both WARN lines, an ERROR, and the red banner.
+
+The switch resets to *off* once it's used up. The quickest way to trigger a call is to type something in the notes and press **Refine** (no meeting needed). During a live session, the next update triggers it instead.
+
+In code: the retry is `completeJSON` in `lib/structured.js`. Validation is `parseReply` / `validate` in `lib/notes-schema.js`.
+
 ## Live display while streaming
 
 Replies are still streamed. While a live-update reply arrives, every **complete** item in `items` is rendered at once, so notes still appear live. Half-received items wait for the rest. If the reply then fails validation, the lines already shown are removed before the retry.
