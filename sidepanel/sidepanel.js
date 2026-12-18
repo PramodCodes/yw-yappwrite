@@ -709,6 +709,7 @@ async function start() {
       onEntry: upsertEntry, // streaming: live partial words, then the settled turn
       onStatus: (s) => {
         dlog.info('capture', `audio: ${s}`);
+        if (s === 'picker') setStatus('Chrome is asking which tab to share: pick the tab to listen to and keep "Also share tab audio" on.');
         if (s === 'mic-denied') {
           banner('Capturing the tab only: your own voice is not included because the microphone is blocked. <button data-act="mic">Allow microphone</button>');
         }

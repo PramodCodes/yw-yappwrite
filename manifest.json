@@ -72,5 +72,13 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      },
+      "description": "Open the notes panel on this tab (also lets it capture this tab's audio without asking)"
+    }
   }
 }
