@@ -356,7 +356,7 @@ function upsertEntry({ id, speaker, text, final }) {
     entries.push(e);
     dlog.info('capture', `new line from ${speaker || 'unknown'}`, { id, chars: text.length });
   }
-  if (final && !e.final) dlog.info('capture', `line finished`, { id, chars: (text || e.text).length });
+  if (final && !e.final) dlog.info('capture', `line finished: "${text || e.text}"`, { id });
   if (text) e.text = text;
   if (speaker) e.speaker = speaker;
   e.updatedAt = Date.now();
@@ -432,6 +432,7 @@ async function runUpdate({ force = false } = {}) {
   lastUpdateAt = Date.now();
   const t0 = performance.now();
   dlog.info('update', `start${force ? ' (forced)' : ''}`, { chars: batch.chars, lines: batch.marks.length, model: modelLabel(settings) });
+  dlog.info('update', `text sent to the model:\n${batch.text}`);
   setWorking(true);
   const before = el.notes.value;
   const args = {
@@ -475,7 +476,7 @@ async function runUpdate({ force = false } = {}) {
       }
     }
     const nothing = isNothing(reply) || !reply.trim();
-    dlog.info('notes', nothing ? 'model found nothing worth noting' : 'notes written', { addedChars: nothing ? 0 : reply.trim().length });
+    dlog.info('notes', nothing ? 'model found nothing worth noting' : `notes written:\n${reply.trim()}`);
     live.finish(nothing ? '' : reply.trim());
     batch.marks.forEach(([e, len]) => (e.sent = len));
     banner('');
