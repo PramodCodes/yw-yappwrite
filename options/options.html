@@ -8,68 +8,33 @@
 <body>
   <main>
     <h1>Meet Voice Notes settings</h1>
-    <p class="muted">Keys are stored only in this browser (chrome.storage.local) and sent only to the provider you pick. Settings are in the order the words travel: captured, then turned into notes.</p>
+    <p class="muted">Keys are stored only in this browser (chrome.storage.local) and sent only to the provider you pick. Start at the top: how notes are written and the AI model apply to every session.</p>
 
     <section>
-      <h2>1 · How the words are captured</h2>
-      <div class="cards">
-        <label class="card"><input type="radio" name="source" value="captions" />
-          <b>Live captions</b> <span class="tag">free transcript</span>
-          <span class="muted">Reads the captions of a Google Meet call or a YouTube video. Meet gives speaker names. Nothing to set up.</span>
-          <span class="muted">Notes still use your Notes AI (free only with a local model like Ollama).</span></label>
-        <label class="card"><input type="radio" name="source" value="audio" />
-          <b>AI transcription</b>
-          <span class="muted">Records the tab's audio (any site, also videos without captions) and turns speech into text with an AI service.</span></label>
+      <h2>1 · How notes are written</h2>
+      <p class="hint">Applies to every session, whichever way the words are captured.</p>
+      <label>Standing instructions (used in every session)
+        <textarea id="standingInstructions" rows="3" placeholder="e.g. Write in English even if people speak Hindi. Always end with Decisions and Action items."></textarea>
+      </label>
+      <label>How notes update
+        <select id="updateStyle">
+          <option value="append">Append only: new points are added at the bottom as people speak</option>
+          <option value="rewrite">Append, then rewrite into clean notes when you press Stop</option>
+        </select>
+      </label>
+      <p class="hint">Live notes always append, so they never overwrite what you type. With the second option, Stop also tidies the whole page once using the full transcript (↶ undoes it).</p>
+      <label>Update speed <select id="speed"></select></label>
+      <div id="speedCustom" class="two">
+        <label>Update every (seconds) <input id="updateSeconds" type="number" min="2" max="300" /></label>
+        <label>…once this many new characters were said <input id="minNewChars" type="number" min="1" max="5000" /></label>
       </div>
-      <p class="hint">You can also switch this in the side panel. Either way, the words then go to the notes AI below.</p>
-
-      <div id="audioSettings">
-        <div class="seg" role="radiogroup" aria-label="Where speech-to-text runs">
-          <label><input type="radio" name="sttWhere" value="cloud" /> Cloud</label>
-          <label><input type="radio" name="sttWhere" value="local" /> Local</label>
-        </div>
-        <label id="sttProviderRow">Speech-to-text service <select id="sttProvider"></select></label>
-        <p id="sttRecommend" class="hint recommend"><b>★ Recommended: Deepgram, AssemblyAI and Groq Whisper.</b> Deepgram and AssemblyAI stream live, so words appear as they are spoken; Groq is the cheapest and still fast.</p>
-      <div class="group" data-stt="groq"><label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" /></label>
-        <p class="hint">Whisper on Groq: fast and cheap, sends 15-second clips. Get a key at console.groq.com.</p></div>
-      <div class="group" data-stt="deepgram"><label>Deepgram API key <input id="deepgramKey" type="password" /></label>
-        <p class="hint">Streams audio live: words show up as they are spoken, and notes can start within a second or two of a sentence ending. Get a key at console.deepgram.com.</p></div>
-      <div class="group" data-stt="assemblyai"><label>AssemblyAI API key <input id="assemblyaiKey" type="password" /></label>
-        <p class="hint">Streams audio live. <b>assemblyai-stt-3-7-realtime</b> is the newest model for meetings and lectures; <b>universal-streaming-*</b> are the older, cheaper Universal-Streaming models. Get a key at assemblyai.com/dashboard.</p></div>
-      <div class="group" data-stt-streaming><label class="check"><input id="sttSpeakers" type="checkbox" /> Label speakers (Speaker 1, Speaker 2…)</label></div>
-      <div class="group" data-stt="openai"><p class="hint shared-note"></p>
-        <label class="shared-field">OpenAI API key <input id="openaiKey2" type="password" placeholder="sk-…" /></label></div>
-      <div class="group" data-stt="litellm"><p class="hint shared-note"></p>
-        <p class="hint">Pick a model your proxy routes to a speech-to-text service, such as <code>groq/whisper-large-v3-turbo</code> or <code>deepgram/nova-3</code>.</p>
-        <div class="shared-field"><label>Proxy URL <input id="litellmUrl2" placeholder="http://localhost:4000" /></label>
-        <label>API key <input id="litellmKey2" type="password" /></label></div></div>
-      <div class="group" data-stt="custom">
-        <label>Base URL <input id="sttCustomUrl" placeholder="http://localhost:8000/v1" /></label>
-        <label>API key <input id="sttCustomKey" type="password" placeholder="optional" /></label>
-        <p class="hint">Any server with an OpenAI-style <code>/audio/transcriptions</code> endpoint, e.g. a local faster-whisper / speaches server.</p>
-      </div>
-      <div class="picker-row">
-        <label for="sttSelect">Speech-to-text model</label>
-        <div class="picker">
-          <select id="sttSelect"></select>
-          <button id="sttRefresh" type="button" title="Reload the list from the provider">↻</button>
-        </div>
-        <input id="sttCustom" class="hidden" placeholder="Type a model name" />
-        <p id="sttHint" class="hint"></p>
-      </div>
-      <input type="hidden" id="sttModel" />
-      <label>Language (optional, e.g. en, hi) <input id="sttLanguage" maxlength="5" /></label>
-      <div class="two">
-        <label data-stt-clips>Clip length (seconds) <input id="chunkSeconds" type="number" min="5" max="60" /></label>
-        <label class="check"><input id="includeMic" type="checkbox" /> Include my microphone (your own voice)</label>
-      </div>
-      <p class="hint">Use headphones with the mic on, or others' voices are picked up twice.</p>
-    </div>
+      <div id="speedRecs" class="recs"></div>
     </section>
 
     <section>
-      <h2>2 · Notes AI</h2>
-      <div class="seg" role="radiogroup" aria-label="Where the notes model runs">
+      <h2>2 · AI model</h2>
+      <p class="hint">One choice for everything: the notes model below is used with both Live captions and AI transcription.</p>
+      <div class="seg" role="radiogroup" aria-label="Where the AI runs">
         <label><input type="radio" name="notesWhere" value="cloud" /> Cloud</label>
         <label><input type="radio" name="notesWhere" value="local" /> Local (on your computer)</label>
       </div>
@@ -127,23 +92,57 @@
     </section>
 
     <section>
-      <h2>3 · How notes are written</h2>
-      <label>How notes update
-        <select id="updateStyle">
-          <option value="append">Append only: new points are added at the bottom as people speak</option>
-          <option value="rewrite">Append, then rewrite into clean notes when you press Stop</option>
-        </select>
-      </label>
-      <p class="hint">Live notes always append, so they never overwrite what you type. With the second option, Stop also tidies the whole page once using the full transcript (↶ undoes it).</p>
-      <label>Update speed <select id="speed"></select></label>
-      <div id="speedCustom" class="two">
-        <label>Update every (seconds) <input id="updateSeconds" type="number" min="2" max="300" /></label>
-        <label>…once this many new characters were said <input id="minNewChars" type="number" min="1" max="5000" /></label>
+      <h2>3 · How the words are captured</h2>
+      <div class="cards">
+        <label class="card"><input type="radio" name="source" value="captions" />
+          <b>Live captions</b> <span class="tag">free transcript</span>
+          <span class="muted">Reads the captions of a Google Meet call or a YouTube video. Meet gives speaker names. Nothing to set up.</span>
+          <span class="muted">Notes still use the AI model above (free only with a local model like Ollama).</span></label>
+        <label class="card"><input type="radio" name="source" value="audio" />
+          <b>AI transcription</b>
+          <span class="muted">Records the tab's audio (any site, also videos without captions) and turns speech into text with an AI service.</span></label>
       </div>
-      <div id="speedRecs" class="recs"></div>
-      <label>Standing instructions (used in every meeting)
-        <textarea id="standingInstructions" rows="3" placeholder="e.g. Write in English even if people speak Hindi. Always end with Decisions and Action items."></textarea>
-      </label>
+      <p class="hint">You can also switch this in the side panel. Either way, the words go to the AI model above.</p>
+
+      <div id="audioSettings">
+        <p class="hint">AI transcription also needs a speech-to-text service. It follows the <span id="sttWhereLabel">Cloud</span> choice above.</p>
+        <label id="sttProviderRow">Speech-to-text service <select id="sttProvider"></select></label>
+        <p id="sttRecommend" class="hint recommend"><b>★ Recommended: Deepgram, AssemblyAI and Groq Whisper.</b> Deepgram and AssemblyAI stream live, so words appear as they are spoken; Groq is the cheapest and still fast.</p>
+      <div class="group" data-stt="groq"><label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" /></label>
+        <p class="hint">Whisper on Groq: fast and cheap, sends 15-second clips. Get a key at console.groq.com.</p></div>
+      <div class="group" data-stt="deepgram"><label>Deepgram API key <input id="deepgramKey" type="password" /></label>
+        <p class="hint">Streams audio live: words show up as they are spoken, and notes can start within a second or two of a sentence ending. Get a key at console.deepgram.com.</p></div>
+      <div class="group" data-stt="assemblyai"><label>AssemblyAI API key <input id="assemblyaiKey" type="password" /></label>
+        <p class="hint">Streams audio live. <b>assemblyai-stt-3-7-realtime</b> is the newest model for meetings and lectures; <b>universal-streaming-*</b> are the older, cheaper Universal-Streaming models. Get a key at assemblyai.com/dashboard.</p></div>
+      <div class="group" data-stt-streaming><label class="check"><input id="sttSpeakers" type="checkbox" /> Label speakers (Speaker 1, Speaker 2…)</label></div>
+      <div class="group" data-stt="openai"><p class="hint shared-note"></p>
+        <label class="shared-field">OpenAI API key <input id="openaiKey2" type="password" placeholder="sk-…" /></label></div>
+      <div class="group" data-stt="litellm"><p class="hint shared-note"></p>
+        <p class="hint">Pick a model your proxy routes to a speech-to-text service, such as <code>groq/whisper-large-v3-turbo</code> or <code>deepgram/nova-3</code>.</p>
+        <div class="shared-field"><label>Proxy URL <input id="litellmUrl2" placeholder="http://localhost:4000" /></label>
+        <label>API key <input id="litellmKey2" type="password" /></label></div></div>
+      <div class="group" data-stt="custom">
+        <label>Base URL <input id="sttCustomUrl" placeholder="http://localhost:8000/v1" /></label>
+        <label>API key <input id="sttCustomKey" type="password" placeholder="optional" /></label>
+        <p class="hint">Any server with an OpenAI-style <code>/audio/transcriptions</code> endpoint, e.g. a local faster-whisper / speaches server.</p>
+      </div>
+      <div class="picker-row">
+        <label for="sttSelect">Speech-to-text model</label>
+        <div class="picker">
+          <select id="sttSelect"></select>
+          <button id="sttRefresh" type="button" title="Reload the list from the provider">↻</button>
+        </div>
+        <input id="sttCustom" class="hidden" placeholder="Type a model name" />
+        <p id="sttHint" class="hint"></p>
+      </div>
+      <input type="hidden" id="sttModel" />
+      <label>Language (optional, e.g. en, hi) <input id="sttLanguage" maxlength="5" /></label>
+      <div class="two">
+        <label data-stt-clips>Clip length (seconds) <input id="chunkSeconds" type="number" min="5" max="60" /></label>
+        <label class="check"><input id="includeMic" type="checkbox" /> Include my microphone (your own voice)</label>
+      </div>
+      <p class="hint">Use headphones with the mic on, or others' voices are picked up twice.</p>
+    </div>
     </section>
 
     <div class="row sticky"><button id="save" class="primary">Save</button><span id="saved" class="muted"></span></div>

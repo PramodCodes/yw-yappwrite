@@ -23,7 +23,6 @@ const NOTES_LABELS = {
 };
 const STT_LISTS = { cloud: ['deepgram', 'assemblyai', 'groq', 'openai', 'litellm'], local: ['custom'] };
 const notesWhereOf = (s) => (s.provider === 'ollama' || (s.provider === 'compat' && isLocalUrl(s.compatUrl)) ? 'local' : 'cloud');
-const sttWhereOf = (s) => (s.sttProvider === 'custom' ? 'local' : 'cloud');
 
 function fillSelect(sel, ids, labels, value) {
   sel.replaceChildren(...ids.map((id) => new Option(labels(id), id)));
@@ -35,7 +34,7 @@ function fillProviders(current = $('provider').value) {
   return fillSelect($('provider'), NOTES_LISTS[where], (id) => NOTES_LABELS[where][id] || PROVIDERS[id].label, current);
 }
 function fillSttProviders(current = $('sttProvider').value) {
-  const where = radio('sttWhere') || 'cloud';
+  const where = radio('notesWhere') || 'cloud'; // one Cloud/Local choice for notes and transcription
   return fillSelect($('sttProvider'), STT_LISTS[where], (id) => STT_PROVIDERS[id].label, current);
 }
 fillProviders('anthropic');
@@ -46,7 +45,8 @@ function showGroups() {
   const p = $('provider').value;
   document.querySelectorAll('[data-provider]').forEach((g) => g.classList.toggle('show', g.dataset.provider === p));
   const s = $('sttProvider').value;
-  const local = radio('sttWhere') === 'local';
+  const local = radio('notesWhere') === 'local';
+  $('sttWhereLabel').textContent = local ? 'Local' : 'Cloud';
   $('sttProviderRow').classList.toggle('hidden', local);
   $('sttRecommend').classList.toggle('hidden', local);
   $('audioSettings').classList.toggle('hidden', radio('source') !== 'audio');
@@ -56,7 +56,7 @@ function showGroups() {
     const shared = p === id;
     g.querySelector('.shared-field').classList.toggle('hidden', shared);
     const note = g.querySelector('.shared-note');
-    note.textContent = shared ? `Uses the ${name} you entered under Notes AI below.` : '';
+    note.textContent = shared ? `Uses the ${name} you entered under AI model above.` : '';
     note.classList.toggle('hidden', !shared);
   }
   document.querySelectorAll('[data-stt]').forEach((g) => g.classList.toggle('show', g.dataset.stt === s));
@@ -89,7 +89,6 @@ function read() {
 function write(s) {
   setRadio('source', s.source);
   setRadio('notesWhere', notesWhereOf(s));
-  setRadio('sttWhere', sttWhereOf(s));
   fillProviders(s.provider);
   fillSttProviders(s.sttProvider);
   for (const k of FIELDS) {
@@ -209,11 +208,8 @@ document.querySelectorAll('input[name="notesWhere"]').forEach((r) =>
   r.addEventListener('change', () => {
     fillProviders();
     fire('provider');
-  }));
-document.querySelectorAll('input[name="sttWhere"]').forEach((r) =>
-  r.addEventListener('change', () => {
-    fillSttProviders();
-    fire('sttProvider');
+    if (fillSttProviders()) fire('sttProvider');
+    showGroups();
   }));
 $('sttProvider').addEventListener('change', showGroups);
 
