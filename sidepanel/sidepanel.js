@@ -796,7 +796,12 @@ async function stop() {
   });
   $('debugSpoil').addEventListener('change', () => {
     testing.spoilReplies = Number($('debugSpoil').value);
+    if (testing.spoilReplies && !testing.logJSON) $('debugJSON').click(); // show the JSON while testing
     dlog.info('test', testing.spoilReplies ? `the next ${testing.spoilReplies} model repl${testing.spoilReplies > 1 ? 'ies' : 'y'} will be spoiled on purpose` : 'test switch off');
+  });
+  $('debugJSON').addEventListener('change', () => {
+    testing.logJSON = $('debugJSON').checked;
+    dlog.info('test', testing.logJSON ? 'logging full request and reply JSON' : 'full JSON logging off');
   });
   $('debugClear').addEventListener('click', () => {
     dlog.clearLog();

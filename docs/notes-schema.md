@@ -27,7 +27,7 @@ In the side panel, open **Debug log** and set **Test** to:
 - **invalid reply once:** the next model reply is spoiled on purpose. You should see a `reply failed … validation (attempt 1/2)` WARN, then `reply passed validation on the retry`, and the notes are written.
 - **invalid reply twice:** both tries are spoiled. You should see both WARN lines, an ERROR, and the red banner.
 
-The switch resets to *off* once it's used up. The quickest way to trigger a call is to type something in the notes and press **Refine** (no meeting needed). During a live session, the next update triggers it instead.
+The switch resets to *off* once it's used up. Choosing it also ticks **Log full JSON**, which writes every request sent, every raw reply and the accepted reply into the log (no API keys). You can tick it on its own too. The quickest way to trigger a call is to type something in the notes and press **Refine** (no meeting needed). During a live session, the next update triggers it instead.
 
 In code: the retry is `completeJSON` in `lib/structured.js`. Validation is `parseReply` / `validate` in `lib/notes-schema.js`.
 
