@@ -1,8 +1,10 @@
-import { loadSettings, modelLabel, modelReady, sttConfig } from '../lib/settings.js';
+import { loadSettings, modelLabel, modelReady, sttConfig, currentModel } from '../lib/settings.js';
 import * as dlog from '../lib/log.js';
 import { appendPrompt, refinePrompt, FINAL_REWRITE } from '../lib/prompts.js';
 import { completeJSON, testing } from '../lib/structured.js';
 import { partialItems, itemsToMarkdown } from '../lib/notes-schema.js';
+import { withMetrics, metricsMarkdown, metricsLines } from '../lib/metrics.js';
+import { score, whyFailed, TASK_TITLES } from '../bench/score.js';
 import { AudioTranscriber } from '../lib/audio.js';
 import { StreamingTranscriber } from '../lib/stream-stt.js';
 import { renderMarkdown } from '../lib/markdown.js';
@@ -477,7 +479,7 @@ async function runUpdate({ force = false } = {}) {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), UPDATE_TIMEOUT_MS);
       try {
-        const value = await completeJSON({ ...prompt, settings, effort: 'low', onDelta, onRetry, signal: ac.signal });
+        const value = await withMetrics({ task: 'append', settings }, (hooks) => completeJSON({ ...prompt, settings, effort: 'low', onDelta, onRetry, signal: ac.signal, ...hooks }));
         reply = itemsToMarkdown(value.items);
         dlog.info('model', `answered in ${((performance.now() - t0) / 1000).toFixed(1)} s`, { items: value.items.length });
         break;
@@ -612,6 +614,13 @@ setInterval(() => {
 }, 1000);
 
 
+/** Which benchmark task a refine is: the Shorter quick button, the rewrite at Stop, or any other refine. */
+function refineTask(instruction) {
+  if (instruction === FINAL_REWRITE.trim()) return 'rewrite';
+  if (instruction === document.querySelector('.chip[data-task="shorter"]')?.dataset.prompt.trim()) return 'shorter';
+  return 'refine';
+}
+
 async function refine(instruction, { label = 'refining', done = 'Notes refined. Use ↶ to undo.', keepInput = false } = {}) {
   instruction = instruction.trim();
   if (!instruction || busy) return;
@@ -623,7 +632,8 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
   el.notes.readOnly = true;
   el.refineBtn.disabled = true;
   try {
-    const value = await completeJSON({
+    const value = await withMetrics({ task: refineTask(instruction), settings, extra: { refine_source: notesOnly ? 'notes' : 'transcript' } }, (hooks) => completeJSON({
+      ...hooks,
       ...refinePrompt({
         notes: el.notes.value,
         context: el.context.value,
@@ -637,7 +647,7 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
       onDelta: (t) => setWorking(true, `✎ ${label}… ${t.length} chars`),
       onRetry: (errors) => setStatus(`The model's reply didn't match the notes format (${errors[0]}). Asking it once more with the error.`),
       stage: 'notes',
-    });
+    }));
     const reply = value.notes;
     pushUndo();
     el.notes.value = reply.trim() + '\n';
@@ -804,8 +814,92 @@ async function stop() {
   $('debugClear').addEventListener('click', () => {
     dlog.clearLog();
     box.replaceChildren();
+    benchCount();
   });
 }
+
+// ---------- benchmark runs (docs/benchmark.md) ----------
+// Runs one benchmark task on a fixed sample transcript with the chosen notes model, through the same
+// prompt, schema check and retry as live notes, then scores it against the sample's checklist.
+// Every run adds a metrics line to the log; "Copy metrics" turns them into tables to paste.
+
+const samples = new Map();
+
+async function loadSamples() {
+  try {
+    const url = (f) => chrome.runtime.getURL('bench/samples/' + f);
+    const { samples: files } = await (await fetch(url('index.json'))).json();
+    for (const f of files) {
+      const s = await (await fetch(url(f))).json();
+      samples.set(s.id, s);
+      $('benchSample').append(new Option(s.id, s.id));
+    }
+  } catch (e) {
+    dlog.warn('bench', `couldn't load the sample transcripts (${e.message})`);
+  }
+}
+
+function benchCount() {
+  const runs = metricsLines().filter((l) => l.sample);
+  const key = `${$('benchTask').value}|${$('benchSample').value}|${currentModel(settings)}`;
+  const n = runs.filter((l) => `${l.task}|${l.sample}|${l.model}` === key).length;
+  $('benchCount').textContent = runs.length ? `${n} run${n === 1 ? '' : 's'} of this so far · ${runs.length} in total` : '';
+}
+
+async function benchRun() {
+  const sample = samples.get($('benchSample').value);
+  const task = $('benchTask').value;
+  if (!sample || busy) return;
+  if (!modelReady(settings)) return showError(new Error('Choose a notes model in Settings first.'));
+  const transcript = sample.transcript.join('\n');
+  // Standing instructions are left out so results compare across people; the sample brings its own names and terms.
+  const prompt = task === 'append'
+    ? appendPrompt({ notes: '', context: sample.context, standing: '', vocabulary: sample.vocabulary, newTranscript: transcript })
+    : refinePrompt({
+      notes: sample.notes_before, context: sample.context, standing: '', vocabulary: sample.vocabulary,
+      transcript: settings.refineSource === 'notes' ? null : transcript,
+      instruction: task === 'rewrite' ? FINAL_REWRITE : document.querySelector('.chip[data-task="shorter"]').dataset.prompt,
+    });
+  dlog.info('bench', `run: ${TASK_TITLES[task]} on ${sample.id} with ${modelLabel(settings)}`);
+  busy = true;
+  setWorking(true, `⏱ ${TASK_TITLES[task]}…`);
+  const extra = { sample: sample.id, ...(task === 'append' ? {} : { refine_source: settings.refineSource === 'notes' ? 'notes' : 'transcript' }) };
+  try {
+    const value = await withMetrics(
+      {
+        task, settings, extra,
+        // Scored before the metrics line is written, so the line says whether the run passed.
+        evaluate: (v) => {
+          const check = score(sample, task, task === 'append' ? itemsToMarkdown(v.items) : v.notes);
+          return { success: check.pass, ...(check.pass ? {} : { why: whyFailed(check) }) };
+        },
+      },
+      (hooks) => completeJSON({ ...prompt, settings, effort: task === 'append' ? 'low' : 'medium', stage: 'bench', ...hooks }),
+    );
+    const notes = task === 'append' ? itemsToMarkdown(value.items) : value.notes;
+    const check = score(sample, task, notes);
+    pushUndo();
+    el.notes.value = notes.trim() + '\n';
+    refreshPreview();
+    dlog.info('bench', check.pass ? 'checklist: pass' : `checklist: fail (${whyFailed(check)})`);
+    setStatus(`${TASK_TITLES[task]} on ${sample.id}: ${check.pass ? 'passed' : 'failed'} the checklist. The notes show the result; ↶ brings yours back.`);
+  } catch (e) {
+    showError(e);
+  } finally {
+    busy = false;
+    setWorking(false);
+  }
+}
+
+loadSamples().then(benchCount);
+dlog.onLog((e) => e.stage === 'metrics' && benchCount());
+$('benchRun').addEventListener('click', benchRun);
+$('benchTask').addEventListener('change', benchCount);
+$('benchSample').addEventListener('change', benchCount);
+$('metricsCopy').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(metricsMarkdown());
+  setStatus('Metrics copied as tables. Paste them into a message (no API keys in them).');
+});
 
 // ---------- events ----------
 

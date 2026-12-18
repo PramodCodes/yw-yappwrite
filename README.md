@@ -58,13 +58,17 @@ The **Model** dropdown loads the models your provider actually offers (for Ollam
 
 ## Measuring models (baseline benchmark)
 
-To compare notes models on quality, valid JSON, speed and cost, run the benchmark. It sends a fixed set of tasks (append a transcript chunk, Refine: shorter, rewrite at Stop) on two sample transcripts, using the extension's own prompts and schema checks:
+The debug log writes a **metrics** line for every call to the notes model, with the task, model, attempts, whether the JSON was valid first time or after the retry, latency, prompt and completion tokens, and cost. The cost is what OpenRouter charged, or an estimate from list prices for other providers.
 
-```sh
-OPENROUTER_API_KEY=sk-or-... node bench/run.mjs
-```
+To compare models on the fixed sample transcripts:
 
-It prints one table: Success %, Valid JSON first try %, Valid after retry %, Avg latency and Avg cost per run, for each task and model. Raw logs go to `bench/results/`. The method, metrics and options are described in [docs/benchmark.md](docs/benchmark.md).
+1. Pick a model in Settings. The baseline compares `deepseek/deepseek-v4.1-flash` and `qwen/qwen4-35b-a3b` on OpenRouter.
+2. In the side panel, open **Debug log** and press **Clear**.
+3. In the **Benchmark** row, choose a sample and a task, then press **Run**. Do each task 5 times per sample.
+4. Switch to the other model and repeat.
+5. Press **Copy metrics**. It copies a results table (Success %, Valid JSON first try %, Valid after retry %, Avg latency, Avg cost per run, per task and model) ready to paste.
+
+The same runs can be done without the browser with `OPENROUTER_API_KEY=sk-or-... node bench/run.mjs`. The task set, the checklist used for Success %, how each metric is measured, and the results sheet are in [docs/benchmark.md](docs/benchmark.md).
 
 ## Privacy
 

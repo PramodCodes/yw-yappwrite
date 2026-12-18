@@ -64,7 +64,7 @@
     <div class="chips">
       <button class="chip" data-prompt="Reorganize the notes under clear topic headings and add a 3-bullet summary at the top.">Summarize</button>
       <button class="chip" data-prompt="Collect every action item into an 'Action items' section at the end, with owners and due dates where known.">Action items</button>
-      <button class="chip" data-prompt="Make the notes shorter: keep decisions, numbers and action items, drop the rest.">Shorter</button>
+      <button class="chip" data-prompt="Make the notes shorter: keep decisions, numbers and action items, drop the rest." data-task="shorter">Shorter</button>
       <button class="chip" data-prompt="Expand the notes with more detail from the transcript, keeping the same structure.">More detail</button>
     </div>
     <form id="refineForm" class="row">
@@ -84,6 +84,14 @@
       <label class="muted" title="Spoils the model's next replies so you can watch the format check and the retry">Test:
         <select id="debugSpoil"><option value="0">off</option><option value="1">invalid reply once (retry fixes it)</option><option value="2">invalid reply twice (error)</option></select></label>
       <label class="muted" title="Writes each request sent to the model and each reply into this log (no API keys)"><input id="debugJSON" type="checkbox" /> Log full JSON</label></div>
+    <div class="row small" title="Runs a benchmark task on a fixed sample transcript (bench/samples) with your notes model. The result replaces the notes; ↶ brings yours back.">
+      <span class="muted">Benchmark:</span>
+      <select id="benchSample"></select>
+      <select id="benchTask"><option value="append">Append notes (chunk)</option><option value="shorter">Refine: shorter</option><option value="rewrite">Rewrite at Stop</option></select>
+      <button id="benchRun" class="link">Run</button>
+      <button id="metricsCopy" class="link" title="Copies the metrics of every model call as tables to paste">Copy metrics</button>
+      <span id="benchCount" class="muted"></span>
+    </div>
     <div id="debugLog" class="debuglog"></div>
   </details>
 

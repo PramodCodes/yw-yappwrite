@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { appendPrompt, refinePrompt, FINAL_REWRITE } from '../lib/prompts.js';
 import { completeJSON, SchemaError } from '../lib/structured.js';
 import { itemsToMarkdown } from '../lib/notes-schema.js';
+import { score, whyFailed, TASK_TITLES } from './score.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -139,68 +140,29 @@ function quickPrompt(label) {
 
 const TASKS = {
   append: {
-    title: 'Append notes (chunk)',
     effort: 'low', // same as live updates in sidepanel.js
     build: (s) => appendPrompt({ notes: '', context: s.context, standing: '', vocabulary: s.vocabulary, newTranscript: s.transcript.join('\n') }),
     notes: (value) => itemsToMarkdown(value.items),
-    input: (s) => s.transcript.join('\n'),
   },
   shorter: {
-    title: 'Refine: shorter',
     effort: 'medium', // same as refine() in sidepanel.js
     build: (s) => refinePrompt({ notes: s.notes_before, context: s.context, standing: '', vocabulary: s.vocabulary, transcript: s.transcript.join('\n'), instruction: quickPrompt('Shorter') }),
     notes: (value) => value.notes,
-    input: (s) => s.transcript.join('\n') + '\n' + s.notes_before,
   },
   rewrite: {
-    title: 'Rewrite at Stop',
     effort: 'medium',
     build: (s) => refinePrompt({ notes: s.notes_before, context: s.context, standing: '', vocabulary: s.vocabulary, transcript: s.transcript.join('\n'), instruction: FINAL_REWRITE }),
     notes: (value) => value.notes,
-    input: (s) => s.transcript.join('\n') + '\n' + s.notes_before,
   },
 };
 
 function loadSamples(ids) {
   const dir = join(HERE, 'samples');
-  const all = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  const all = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
   if (!ids) return all;
   const picked = all.filter((s) => ids.includes(s.id));
   if (picked.length !== ids.length) throw new Error(`Unknown sample id. Available: ${all.map((s) => s.id).join(', ')}`);
   return picked;
-}
-
-// ---------- scoring ----------
-
-const norm = (s) => s.toLowerCase().replace(/[*_`]/g, '').replace(/[ \t]+/g, ' ');
-
-function matches(text, alt) {
-  if (alt.startsWith('re:')) return new RegExp(alt.slice(3), 'i').test(text);
-  return text.includes(alt.toLowerCase());
-}
-
-/** Numbers in the notes, as values: "4,200" → 4200, "4.2k" → 4200. Small integers (≤ 10) are skipped: list numbering. */
-function numbersIn(text) {
-  const out = [];
-  for (const m of text.matchAll(/(\d[\d,]*(?:\.\d+)?)(\s?k\b)?/gi)) {
-    let n = Number(m[1].replace(/,/g, ''));
-    if (m[2]) n *= 1000;
-    if (Number.isFinite(n) && !(Number.isInteger(n) && n <= 10)) out.push({ text: m[0].trim(), value: n });
-  }
-  return out;
-}
-
-/**
- * Success = every key fact for this task is in the notes, and nothing was invented: no forbidden
- * phrase (known likely mistakes) and no number that isn't in the inputs.
- */
-function score(sample, task, notes) {
-  const text = norm(notes);
-  const missing = sample.facts.filter((f) => f.tasks.includes(task)).filter((f) => !f.any.some((a) => matches(text, a))).map((f) => f.name);
-  const forbidden = (sample.forbidden || []).filter((p) => text.includes(p.toLowerCase()));
-  const known = new Set(numbersIn(TASKS[task].input(sample)).map((n) => n.value));
-  const inventedNumbers = [...new Set(numbersIn(notes).filter((n) => !known.has(n.value)).map((n) => n.text))];
-  return { pass: !missing.length && !forbidden.length && !inventedNumbers.length, missing, forbidden, inventedNumbers };
 }
 
 // ---------- running ----------
@@ -293,7 +255,7 @@ function table(records, models, tasks) {
     const s = summarize(rows);
     lines.push(`| ${name} | ${model} | ${s.runs} | ${s.success} | ${s.first} | ${s.final} | ${s.latency} | ${s.cost} |`);
   };
-  for (const t of tasks) for (const m of models) row(TASKS[t].title, m.label, records.filter((r) => r.task === t && r.model === m.label));
+  for (const t of tasks) for (const m of models) row(TASK_TITLES[t], m.label, records.filter((r) => r.task === t && r.model === m.label));
   for (const m of models) row('**Overall**', m.label, records.filter((r) => r.model === m.label));
   return lines.join('\n');
 }
@@ -301,12 +263,8 @@ function table(records, models, tasks) {
 function failures(records) {
   const bad = records.filter((r) => !r.success);
   if (!bad.length) return 'Every run passed.';
-  const why = (r) =>
-    r.error ||
-    [r.check.missing.length && `missing: ${r.check.missing.join(', ')}`, r.check.forbidden.length && `wrong phrase: ${r.check.forbidden.join(', ')}`, r.check.inventedNumbers.length && `number not in the input: ${r.check.inventedNumbers.join(', ')}`]
-      .filter(Boolean)
-      .join('; ');
-  return bad.map((r) => `- ${r.model} · ${TASKS[r.task].title} · ${r.sample} (run ${r.run}): ${why(r)}`).join('\n');
+  const why = (r) => r.error || whyFailed(r.check);
+  return bad.map((r) => `- ${r.model} · ${TASK_TITLES[r.task]} · ${r.sample} (run ${r.run}): ${why(r)}`).join('\n');
 }
 
 // ---------- main ----------
