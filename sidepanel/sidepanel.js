@@ -439,6 +439,7 @@ async function runUpdate({ force = false } = {}) {
     notes: before,
     context: el.context.value,
     standing: settings.standingInstructions,
+    vocabulary: settings.vocabulary,
     newTranscript: batch.text,
   };
   try {
@@ -604,6 +605,7 @@ async function refine(instruction, { label = 'refining', done = 'Notes refined. 
         notes: el.notes.value,
         context: el.context.value,
         standing: settings.standingInstructions,
+        vocabulary: settings.vocabulary,
         transcript: fullTranscript(),
         instruction,
       }),
