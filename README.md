@@ -9,15 +9,21 @@ Live AI notes while you're in a Google Meet call. Notes appear in Chrome's side 
 3. Click **Load unpacked** and pick the unzipped `meet-voice-notes` folder.
 4. Pin the extension, click its icon: the side panel opens. Click ⚙ to open Settings.
 
-## Set up a model (Settings)
+## Set up (Settings)
+
+Settings has two sections:
+
+1. **How notes are written:** standing instructions, names and terms to spell right, Append or Rewrite at Stop, and update speed. These apply to every session.
+2. **Listening and AI:** choose **Live captions** (Meet or YouTube captions, free transcript) or **AI transcription** (tab audio). Then pick **one AI provider** (Cloud or Local) and a model. It writes the notes, and with AI transcription it also turns the audio into text when it can (OpenAI, LiteLLM). If it can't (Anthropic, Gemini, OpenRouter, Ollama…), a small **Transcription** picker appears for a speech-to-text service such as Groq, Deepgram or AssemblyAI. Each key is entered once. Nothing is preselected: until you choose a model, the panel says "No notes model chosen".
+
 
 | Provider | What you need |
 |---|---|
-| Anthropic (Claude) | API key from console.anthropic.com. Default model `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper for live notes. |
-| OpenAI | API key. Type any chat model name. |
+| Anthropic (Claude) | API key from console.anthropic.com. Haiku models are much cheaper for live notes; Opus writes the best notes. |
+| OpenAI | API key. Type any chat model name. The same key also transcribes audio (gpt-4o-mini-transcribe, whisper-1). |
 | Google Gemini | API key from aistudio.google.com. |
 | OpenRouter | API key from openrouter.ai/keys. One key for Claude, GPT, Gemini, Llama, Qwen, DeepSeek and more; the list shows prices and free models. |
-| Speech-to-text (Tab audio source only) | Deepgram key (console.deepgram.com), AssemblyAI key (assemblyai.com/dashboard), Groq key (console.groq.com), or OpenAI key. |
+| Transcription service (AI transcription, when your AI provider can't transcribe) | Deepgram key (console.deepgram.com), AssemblyAI key (assemblyai.com/dashboard), Groq key (console.groq.com), or OpenAI key. |
 | LiteLLM proxy | Your [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) URL (default `http://localhost:4000`) and a virtual or master key. The model list shows the model names from your proxy config. It can also handle speech-to-text through its `/audio/transcriptions` route. |
 | OpenAI-compatible | Base URL + key: Groq, Together, LM Studio (`http://localhost:1234/v1`), vLLM, llama.cpp. |
 | Local: Ollama | Ollama running locally. Start it with `OLLAMA_ORIGINS=chrome-extension://* ollama serve` so it accepts the extension (on Windows set `OLLAMA_ORIGINS` as an environment variable and restart Ollama). |
