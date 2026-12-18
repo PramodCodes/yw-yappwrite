@@ -158,4 +158,25 @@ When we agree on a baseline, we copy its table into the section below. Later cha
 
 ## Baseline results
 
-Not run yet.
+**Baseline v1, 2026-12-18.** Run by hand in the extension, on the `lecture-eigenvalues` sample only, with Refine and rewrite using Notes + transcript. Success was marked automatically by the checklist. The `meeting-sync` sample has not been run yet. Both models were called through OpenRouter, and cost is what OpenRouter charged.
+
+| Task | Model | Runs | Success % | Valid JSON first try % | Valid after retry % | Avg latency (s) | Avg cost per run ($) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Append notes (chunk) | deepseek/deepseek-v4.1-flash | 6 | 100% | 100% | 100% | 2.1 | 0.00119 |
+| Append notes (chunk) | qwen/qwen4-35b-a3b | 5 | 100% | 100% | 100% | 2.0 | 0.00025 |
+| Refine: shorter | deepseek/deepseek-v4.1-flash | 5 | 100% | 100% | 100% | 2.5 | 0.00098 |
+| Refine: shorter | qwen/qwen4-35b-a3b | 5 | 100% | 100% | 100% | 3.4 | 0.00031 |
+| Rewrite at Stop | deepseek/deepseek-v4.1-flash | 5 | 100% | 100% | 100% | 1.6 | 0.00125 |
+| Rewrite at Stop | qwen/qwen4-35b-a3b | 5 | 100% | 100% | 100% | 2.7 | 0.00026 |
+| **Overall** | deepseek/deepseek-v4.1-flash | 16 | 100% | 100% | 100% | 2.1 | 0.00114 |
+| **Overall** | qwen/qwen4-35b-a3b | 15 | 100% | 100% | 100% | 2.7 | 0.00027 |
+
+**What it shows.** Both models passed every run, and every reply was valid JSON on the first try, so the retry was never needed. Qwen cost about a quarter as much per run ($0.00027 against $0.00114). DeepSeek was a little faster overall (2.1 s against 2.7 s), mostly on Refine and Rewrite. With every run passing, this sample doesn't separate the two models on quality. The meeting sample, or more runs, would be needed for that.
+
+**Re-running it.** Follow Route 1 above, choosing only `lecture-eigenvalues` in the Benchmark row, with 5 runs per task per model, then use **Copy metrics**. To run it without the browser:
+
+```sh
+OPENROUTER_API_KEY=sk-or-... node bench/run.mjs --samples lecture-eigenvalues
+```
+
+Compare a new run with this table. Any change to the prompts, the schema or the model should keep Success % and Valid JSON first try % at least this high.

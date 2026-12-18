@@ -68,6 +68,8 @@ To compare models on the fixed sample transcripts:
 4. Switch to the other model and repeat.
 5. Press **Copy metrics**. It copies a results table (Success %, Valid JSON first try %, Valid after retry %, Avg latency, Avg cost per run, per task and model) ready to paste.
 
+**Baseline (2026-12-18, lecture sample).** Both `deepseek/deepseek-v4.1-flash` and `qwen/qwen4-35b-a3b` passed 100% of runs, with valid JSON on the first try every time. Qwen cost about $0.00027 per run against $0.00114 for DeepSeek. DeepSeek averaged 2.1 s against 2.7 s for Qwen. The full table is under Baseline results in [docs/benchmark.md](docs/benchmark.md).
+
 The same runs can be done without the browser with `OPENROUTER_API_KEY=sk-or-... node bench/run.mjs`. The task set, the checklist used for Success %, how each metric is measured, and the results sheet are in [docs/benchmark.md](docs/benchmark.md).
 
 ## Privacy
