@@ -19,6 +19,8 @@ header { display: flex; align-items: center; justify-content: space-between; }
 @keyframes pulse { 50% { opacity: .35; } }
 .row { display: flex; gap: 6px; align-items: center; }
 .row.small { justify-content: space-between; font-size: 12px; margin-top: 4px; }
+.row.wrap { flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; }
+.row.wrap select { max-width: 100%; }
 .muted { color: var(--muted); }
 button, select, input, textarea { font: inherit; color: inherit; }
 button { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 5px 10px; cursor: pointer; }

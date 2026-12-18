@@ -840,15 +840,17 @@ async function loadSamples() {
 }
 
 function benchCount() {
-  const runs = metricsLines().filter((l) => l.sample);
+  const runs = metricsLines().filter((l) => l.sample && !l.test);
   const key = `${$('benchTask').value}|${$('benchSample').value}|${currentModel(settings)}`;
   const n = runs.filter((l) => `${l.task}|${l.sample}|${l.model}` === key).length;
   $('benchCount').textContent = runs.length ? `${n} run${n === 1 ? '' : 's'} of this so far · ${runs.length} in total` : '';
 }
 
-async function benchRun() {
-  const sample = samples.get($('benchSample').value);
-  const task = $('benchTask').value;
+async function benchRun({ test = false } = {}) {
+  // test: a format-retry check from the Test row. It uses the first sample, never changes the notes,
+  // and is left out of the benchmark results.
+  const sample = test ? samples.values().next().value : samples.get($('benchSample').value);
+  const task = test ? 'append' : $('benchTask').value;
   if (!sample || busy) return;
   if (!modelReady(settings)) return showError(new Error('Choose a notes model in Settings first.'));
   const transcript = sample.transcript.join('\n');
@@ -860,10 +862,10 @@ async function benchRun() {
       transcript: settings.refineSource === 'notes' ? null : transcript,
       instruction: task === 'rewrite' ? FINAL_REWRITE : document.querySelector('.chip[data-task="shorter"]').dataset.prompt,
     });
-  dlog.info('bench', `run: ${TASK_TITLES[task]} on ${sample.id} with ${modelLabel(settings)}`);
+  dlog.info('bench', `${test ? 'test call' : 'run'}: ${TASK_TITLES[task]} on ${sample.id} with ${modelLabel(settings)}`);
   busy = true;
   setWorking(true, `⏱ ${TASK_TITLES[task]}…`);
-  const extra = { sample: sample.id, ...(task === 'append' ? {} : { refine_source: settings.refineSource === 'notes' ? 'notes' : 'transcript' }) };
+  const extra = { sample: sample.id, ...(test ? { test: true } : {}), ...(task === 'append' ? {} : { refine_source: settings.refineSource === 'notes' ? 'notes' : 'transcript' }) };
   try {
     const value = await withMetrics(
       {
@@ -878,6 +880,11 @@ async function benchRun() {
     );
     const notes = task === 'append' ? itemsToMarkdown(value.items) : value.notes;
     const check = score(sample, task, notes);
+    if (test) {
+      dlog.info('bench', 'test call finished: the reply passed the format check (see above for any retry). Notes not changed.');
+      setStatus('Test call finished. See the debug log for the format check and any retry.');
+      return;
+    }
     pushUndo();
     el.notes.value = notes.trim() + '\n';
     refreshPreview();
@@ -903,7 +910,14 @@ $('benchToggle').addEventListener('change', () => {
   chrome.storage.local.set({ benchMode: on });
 });
 dlog.onLog((e) => e.stage === 'metrics' && benchCount());
-$('benchRun').addEventListener('click', benchRun);
+$('benchRun').addEventListener('click', () => benchRun());
+$('debugTestRun').addEventListener('click', () => {
+  if ($('debugSpoil').value === '0') {
+    $('debugSpoil').value = '1';
+    $('debugSpoil').dispatchEvent(new Event('change'));
+  }
+  benchRun({ test: true });
+});
 $('benchTask').addEventListener('change', benchCount);
 $('benchSample').addEventListener('change', benchCount);
 $('metricsCopy').addEventListener('click', async () => {
