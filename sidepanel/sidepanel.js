@@ -762,12 +762,13 @@ async function handOff() {
   if (c?.kind === 'audio') await c.transcriber.stop();
 }
 
-async function stop() {
+/** reason: why capture stopped when the user didn't press Stop. It is logged and shown, so a stop is never silent. */
+async function stop(reason) {
   const c = capture;
   capture = null;
   renderCaptureState();
   if (!c) return;
-  dlog.info('session', 'stopped', { lines: entries.length });
+  dlog[reason ? 'warn' : 'info']('session', reason ? `stopped automatically: ${reason}` : 'stopped', { lines: entries.length });
   if (c.kind === 'captions') await sendToTab(c.tabId, { type: 'mvn-stop' }, c.site).catch(() => {});
   if (c.kind === 'audio') await c.transcriber.stop();
   setStatus('Stopped. Writing the last notes…');
@@ -779,7 +780,32 @@ async function stop() {
     await refine(FINAL_REWRITE, { label: 'rewriting', done: 'Notes rewritten. Use ↶ to get the live notes back.', keepInput: true });
   }
   await saveSession();
+  // Shown last, so the final notes update doesn't clear it.
+  if (reason) banner(`Capture stopped by itself: ${reason}. Press <b>Start</b> to carry on; the transcript so far is kept.`, 'error');
 }
+
+// Watchdog: the caption reader lives in the page and can disappear without telling us (page reloaded,
+// extension reloaded, Chrome discarded the tab). Check it every few seconds and restart it if needed.
+let readerCheck = null;
+async function ensureReader(why) {
+  const c = capture;
+  if (!c || c.kind !== 'captions' || readerCheck) return;
+  readerCheck = (async () => {
+    let r = null;
+    try {
+      r = await chrome.tabs.sendMessage(c.tabId, { type: 'mvn-ping' });
+    } catch {}
+    if (capture !== c || r?.capturing) return;
+    dlog.warn('capture', `caption reader was ${r ? 'stopped' : 'gone'} (${why}); restarting it`, { site: c.site });
+    try {
+      await sendToTab(c.tabId, { type: 'mvn-start' }, c.site);
+      dlog.info('capture', 'caption reader restarted');
+    } catch (e) {
+      if (capture === c) stop(`the ${CAPTION_SITES[c.site].name} tab stopped answering (${e.message})`);
+    }
+  })().finally(() => (readerCheck = null));
+}
+setInterval(() => ensureReader('watchdog check'), 10000);
 
 // ---------- debug log view ----------
 
@@ -1013,16 +1039,19 @@ chrome.tabs.onActivated.addListener(() => {
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (POPOUT && tabId === boundTabId && (info.title || info.url)) chrome.tabs.get(tabId).then(showTarget).catch(() => {});
   if (info.url && !capture && (!POPOUT || tabId === boundTabId)) syncToActiveTab();
-  if (capture && tabId === capture.tabId && info.status === 'loading' && capture.kind === 'captions') {
-    // The meeting page reloaded or navigated away.
-    stop();
-  } else if (capture && tabId === capture.tabId && info.url && capture.kind === 'captions' && meetingKey(info.url) !== capture.key) {
-    // YouTube changes videos without reloading the page.
-    stop();
+  if (capture && tabId === capture.tabId && capture.kind === 'captions') {
+    // Chrome also reports 'loading' for in-page URL changes (YouTube and Meet use them all the time),
+    // so only a move to a different video or meeting stops capture. A reload of the same page just
+    // restarts the caption reader once the page has loaded.
+    if (info.url && meetingKey(info.url) !== capture.key) {
+      stop(`the tab moved to a different ${capture.site === 'youtube' ? 'video' : 'page'} (${info.url.slice(0, 80)})`);
+    } else if (info.status === 'complete') {
+      ensureReader('page finished loading');
+    }
   }
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
-  if (capture && tabId === capture.tabId) stop();
+  if (capture && tabId === capture.tabId) stop('the tab was closed');
   if (POPOUT && tabId === boundTabId) {
     boundTabId = null;
     showTarget(null);
