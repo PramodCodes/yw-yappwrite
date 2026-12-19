@@ -90,6 +90,7 @@
       return;
     }
     status('listening');
+    enableTries = 0; // captions are on again; if they go off later (an ad, a new video), turn them back on
     if (text === lastShown) return;
     lastShown = text;
     const { add, grew } = newWords(words(text));
