@@ -1,106 +1,107 @@
-# Settings page: current state and planned changes
+# Settings reference
 
-A snapshot of the settings page (`options/options.html`, `options/options.js`) as of v0.3 (main after PR 1), written before the redesign so the old behaviour stays on record.
+What the settings page (`options/options.html`, `options/options.js`) contains as of v0.3, after the redesign in PR 4 and the *Refine and rewrite use* setting from PR 5.
 
-All settings are stored as one object under the key `settings` in `chrome.storage.local`. Defaults and the provider lists live in `lib/settings.js`. `loadSettings()` merges saved values over `DEFAULTS`. It also migrates the slow v0.1 timing defaults (20 s / 120 chars) to the current ones.
+All settings are stored as one object under the key `settings` in `chrome.storage.local`. Defaults and the provider lists live in `lib/settings.js`. `loadSettings()` merges saved values over `DEFAULTS`.
 
 ## How the pieces fit
 
 ```
-source (side panel dropdown, not on this page)
- ├─ "captions" → content/meet-captions.js reads Google Meet captions ─┐
- └─ "audio"    → lib/audio.js records tab (+ mic), sends clips to STT ─┤
-                                                                       ▼
+source (section 3, or the side panel dropdown)
+ ├─ "captions" → content/meet-captions.js or content/youtube-captions.js ─┐
+ └─ "audio"    → lib/stream-stt.js (live) or lib/audio.js (clips) → STT ──┤
+                                                                         ▼
                                                               transcript in side panel
-                                                                       ▼
-                         notes LLM (section 1) on a timer (section 2) → notes
+                                                                         ▼
+                      notes model (section 2), timed by the speed preset (section 1) → notes
 ```
 
-The LLM runs for both sources. Section 3 (speech-to-text) is only used when the source is "audio".
+The notes model runs for both sources. The speech-to-text settings are used only when the source is "audio".
 
-## Section 1: AI model for notes
+## Section 1: How notes are written
 
-| Field | Storage key | Default | Read by |
+| Field | Storage key | Default | What it does |
 |---|---|---|---|
-| Provider | `provider` | `anthropic` | `lib/llm.js` (request building), `sidepanel.js` (info pill) |
-| Anthropic API key | `anthropicKey` | empty | `lib/llm.js` |
-| OpenAI API key | `openaiKey` | empty | `lib/llm.js`; also used for OpenAI STT via `sttConfig()` |
-| Gemini API key | `geminiKey` | empty | `lib/llm.js` |
-| OpenRouter API key | `openrouterKey` | empty | `lib/llm.js` |
-| LiteLLM proxy URL | `litellmUrl` | `http://localhost:4000` | `lib/llm.js`; also LiteLLM STT via `sttConfig()` |
-| LiteLLM proxy key | `litellmKey` | empty | `lib/llm.js`, `sttConfig()` |
-| OpenAI-compatible base URL | `compatUrl` | `http://localhost:1234/v1` | `lib/llm.js` |
-| OpenAI-compatible key | `compatKey` | empty | `lib/llm.js` |
-| Ollama URL | `ollamaUrl` | `http://localhost:11434` | `lib/llm.js` |
-| Model (one per provider) | `anthropicModel`, `openaiModel`, `geminiModel`, `openrouterModel`, `litellmModel`, `compatModel`, `ollamaModel` | `claude-opus-5-5`, `gpt-5-mini`, `gemini-2.5-flash`, empty, empty, empty, `llama3.2` | `lib/llm.js` via `currentModel()` |
+| Standing instructions | `standingInstructions` | empty | Sent with every live update, refine and rewrite |
+| Names and terms to spell right | `vocabulary` | empty | One per line (commas also work). Sent as `names_and_terms`, so mis-heard words get your spelling |
+| How notes update | `updateStyle` | `append` | Live notes always append. `rewrite` also tidies the whole page once when you press Stop |
+| Refine and rewrite use | `refineSource` | `transcript` | `transcript` = notes + transcript. `notes` = notes only, the transcript is not sent. Applies to the Refine box, the quick buttons and the rewrite at Stop |
+| Update speed | `speed` | `balanced` | Sets the two timing values below and suggests models from your provider's list |
+| Update every (seconds) | `updateSeconds` | `6` (min 2) | Editable only with the Custom speed |
+| …once this many new characters were said | `minNewChars` | `40` (min 1) | Editable only with the Custom speed |
 
-- Providers: Anthropic, OpenAI, Gemini, OpenRouter, LiteLLM proxy (optional, only if you run one), OpenAI-compatible, Ollama.
-- Only the key/URL fields for the chosen provider are shown.
-- The model picker loads the list live from the provider (`listModels()` in `lib/llm.js`). ↻ reloads it, a search box appears at 25+ models, and "Other…" lets you type a name. For Ollama, a saved model that isn't installed is replaced with the first installed one.
-- **Test model** saves the settings, then sends a short "say hello" request (`complete()`, effort `low`) and shows ✓ or ✗.
+| Speed preset | `updateSeconds` | `minNewChars` |
+|---|---:|---:|
+| Live | 4 | 25 |
+| Balanced | 6 | 40 |
+| Economical | 20 | 150 |
+| Custom | your value | your value |
 
-## Section 2: Live notes
+An update runs only when **both** are true: `updateSeconds` have passed since the last update, **and** at least `minNewChars` new transcript characters are ready.
 
-| Field | Storage key | Default | Read by |
+## Section 2: AI model for transcript → notes
+
+Pick **Cloud** or **Local** first, then a provider and a model. Nothing is preselected. Until a model is chosen, words are still captured but no notes are written.
+
+- **Cloud:** Anthropic, OpenAI, Gemini, OpenRouter, LiteLLM proxy (optional, only if you run one), OpenAI-compatible.
+- **Local:** Ollama, or an OpenAI-compatible server such as LM Studio, vLLM or llama.cpp.
+
+The Cloud / Local choice is not stored. The page works it out from the provider, and an OpenAI-compatible server counts as local when its URL is on this computer.
+
+| Field | Storage key | Default |
+|---|---|---|
+| Provider | `provider` | empty |
+| Anthropic, OpenAI, Gemini, OpenRouter API keys | `anthropicKey`, `openaiKey`, `geminiKey`, `openrouterKey` | empty |
+| LiteLLM proxy URL and key | `litellmUrl`, `litellmKey` | `http://localhost:4000`, empty |
+| OpenAI-compatible base URL and key | `compatUrl`, `compatKey` | `http://localhost:1234/v1`, empty |
+| Ollama URL | `ollamaUrl` | `http://localhost:11434` |
+| Model (one per provider) | `anthropicModel`, `openaiModel`, `geminiModel`, `openrouterModel`, `litellmModel`, `compatModel`, `ollamaModel` | empty |
+
+- Only the key and URL fields for the chosen provider are shown.
+- The model picker loads the list live from the provider (`listModels()` in `lib/llm.js`). ↻ reloads it, a search box appears at 25 or more models, and "Other" lets you type a name.
+- The **notes quality** guide under the picker (stars, speed, cost) comes from `lib/model-guide.js`. It rates by model family and size, not by the benchmark.
+- **Test model** saves the settings, sends a short request and shows ✓ or ✗.
+
+## Section 3: How the words are captured
+
+| Field | Storage key | Default | Notes |
 |---|---|---|---|
-| How notes update | `updateStyle` | `append` | `sidepanel.js` `runUpdate()`: `append` streams new lines to the bottom (`appendPrompt`); `rewrite` regenerates the whole page (`rewritePrompt`) and skips the update if you typed meanwhile |
-| Update every (seconds) | `updateSeconds` | `6` (min 2) | `sidepanel.js` 1-second timer |
-| …once this many new characters | `minNewChars` | `40` (min 1) | `sidepanel.js` 1-second timer |
-| Standing instructions | `standingInstructions` | empty | `sidepanel.js` → `lib/prompts.js` `contextBlock()`, added to append, rewrite and refine prompts |
+| Live captions / AI transcription | `source` | `captions` | `captions` or `audio`. The same setting as the side panel dropdown |
 
-An update runs only when **both** are true: `updateSeconds` have passed since the last update, **and** at least `minNewChars` new transcript characters have arrived.
+The rest shows only for AI transcription. The list of services follows the Cloud / Local choice in section 2: Cloud offers Deepgram, AssemblyAI, Groq, OpenAI and LiteLLM; Local offers a Whisper-style server. ★ marks the recommended ones (Deepgram, AssemblyAI, Groq).
 
-## Section 3: Tab audio + mic source
-
-Used only when the side panel source is "Tab audio + mic". Providers: ★ Deepgram and ★ AssemblyAI (live streaming), ★ Groq Whisper, OpenAI, LiteLLM proxy (these three send 15 s clips), and a custom/local Whisper server. ★ marks the recommended ones.
-
-| Field | Storage key | Default | Read by |
+| Field | Storage key | Default | Notes |
 |---|---|---|---|
-| Speech-to-text provider | `sttProvider` | `groq` | `lib/settings.js` `sttConfig()` |
-| Groq API key | `groqKey` | empty | `sttConfig()`, `lib/llm.js` (STT model list) |
-| Deepgram API key | `deepgramKey` | empty | `sttConfig()` (live streaming) |
-| AssemblyAI API key | `assemblyaiKey` | empty | `sttConfig()` (live streaming) |
-| Label speakers | `sttSpeakers` | `false` | `sttConfig()`; shown only for streaming providers |
-| LiteLLM URL and key (copy) | `litellmUrl`, `litellmKey` (fields `litellmUrl2`, `litellmKey2` kept in sync with section 1) | as above | `sttConfig()` |
-| OpenAI API key (copy) | `openaiKey` (same key as section 1; field `openaiKey2` is kept in sync) | empty | `sttConfig()` |
-| Custom STT base URL | `sttCustomUrl` | `http://localhost:8000/v1` | `sttConfig()`, `lib/llm.js` |
-| Custom STT key | `sttCustomKey` | empty | `sttConfig()`, `lib/llm.js` |
-| STT model | `sttModel` | empty → provider default (Deepgram `nova-3`, AssemblyAI `assemblyai-stt-3-7-realtime`, Groq `whisper-large-v3-turbo`, OpenAI `gpt-4o-mini-transcribe`, custom `Systran/faster-whisper-small`) | `sttConfig()` |
-| Language | `sttLanguage` | empty (auto) | `sttConfig()` |
-| Clip length (seconds) | `chunkSeconds` | `15` (clamped 5–60) | `lib/audio.js`; hidden for streaming providers |
-| Include my microphone | `includeMic` | `true` | `lib/audio.js`, `sidepanel.js` |
+| Speech-to-text service | `sttProvider` | `groq` | Deepgram and AssemblyAI stream live; the others send clips |
+| Groq, Deepgram, AssemblyAI API keys | `groqKey`, `deepgramKey`, `assemblyaiKey` | empty | |
+| OpenAI key, LiteLLM URL and key | `openaiKey`, `litellmUrl`, `litellmKey` | as in section 2 | The same values as section 2. The fields are hidden here when the notes model already uses that provider |
+| Local server URL and key | `sttCustomUrl`, `sttCustomKey` | `http://localhost:8000/v1`, empty | Any server with an OpenAI-style `/audio/transcriptions` endpoint |
+| Label speakers | `sttSpeakers` | `false` | Streaming services only |
+| Speech-to-text model | `sttModel` | empty, then the service's default | Deepgram `nova-3`, AssemblyAI `assemblyai-stt-3-7-realtime`, Groq `whisper-large-v3-turbo`, OpenAI `gpt-4o-mini-transcribe`, local `Systran/faster-whisper-small`; LiteLLM has none |
+| Language | `sttLanguage` | empty (auto) | |
+| Clip length (seconds) | `chunkSeconds` | `15` (kept between 5 and 60) | Hidden for streaming services |
+| Include my microphone | `includeMic` | `true` | |
 
-## Not on this page
+## Stored outside `settings`
 
-| Setting | Storage key | Default | Where it's set |
-|---|---|---|---|
-| Source | `source` | `captions` | Side panel dropdown (`captions` or `audio`) |
+These are separate keys in `chrome.storage.local`, not on this page:
 
-## Save and permissions
+| Key | What it holds |
+|---|---|
+| `session:<key>` | Notes, context and transcript for one Meet call, YouTube video or other site |
+| `popoutBounds` | Size and position of the pop-out window |
+| `benchMode` | Whether the Benchmark tools show in the debug log |
 
-**Save** writes everything with `saveSettings()`. If the provider is `compat`, `ollama` or `litellm`, or the STT provider is `custom` or `litellm`, Chrome is first asked for host permission on that URL's origin. If you refuse, the settings still save, but calls to that URL fail. The ↻ buttons and Test model ask for the same permission.
+## Save, permissions and old settings
 
-## Known overlaps (input for the redesign)
+**Save** writes everything with `saveSettings()`. For an OpenAI-compatible, Ollama, LiteLLM or local speech-to-text URL, Chrome is first asked for permission to reach that address. If you refuse, the settings still save, but calls to that URL fail. ↻ and **Test model** ask for the same permission.
 
-- The OpenAI key, and the LiteLLM URL and key, appear in sections 1 and 3. A Groq key may be needed twice: once as the STT key, and again under "OpenAI-compatible" if you also want Groq for notes.
-- `updateSeconds` and `minNewChars` both gate updates. In audio mode, `chunkSeconds` limits how often text arrives anyway, so "every 6 s" is misleading there (less so with streaming STT).
-- The source switch is in the side panel, but its settings are here.
-- The page still says "Meet Voice Notes".
+`loadSettings()` also cleans up settings from older versions: it replaces the slow v0.1 timing (20 s / 120 characters), clears a Claude provider that has no key, clears old default models of providers you aren't using, and picks the speed preset that matches saved timing.
 
-## Planned changes (decided by pk, 2026-12-17)
+## Decisions and open items
 
-Items 1–3 and the layout below are built in the settings redesign PR.
+Decided by pk on 2026-12-17 and built in PR 4: keep Append / Rewrite, with rewrite only at Stop; speed presets with recommended models; standing instructions kept as they were.
 
-1. **Keep the Append / Rewrite choice, but rewrite only at Stop.** During a session, notes always append. If Rewrite is chosen, one full rewrite runs when you press Stop.
-2. **Speed preset with recommended models.** Replace the separate timing numbers with a speed preset. When you pick a preset, the page shows models recommended for that speed.
-3. **Keep standing instructions as they are** for now. What to do with them is still open.
+Discussed but not decided: an Auto source (captions on Meet and YouTube, tab audio elsewhere), Lecture / Meeting profiles, Obsidian export settings, and renaming the page from "Meet Voice Notes".
 
-Other ideas discussed but not yet decided: an Auto source (captions on Meet, tab audio elsewhere), entering each key once, Lecture/Meeting profiles, and Obsidian export settings.
-
-### Layout after the redesign
-
-1. **How the words are captured:** *Live captions* (Google Meet or YouTube captions, free) or *AI transcription* (tab audio + mic). AI transcription has a Cloud / Local switch; Local is a Whisper-style server on your computer. This is the same `source` setting as the side panel dropdown.
-2. **Notes AI:** Cloud / Local switch, then provider and model. Under the model, a **notes quality** guide (stars, speed, cost) from `lib/model-guide.js`, rated by model family and size.
-3. **How notes are written:** Append only, or Append then rewrite at Stop; update speed preset with recommended models; standing instructions.
-
-The OpenAI key and the LiteLLM URL/key are now shown once: when the notes AI uses the same provider, the transcription section says it reuses them instead of showing a second field.
+The page as it was before the redesign is in this file's [earlier version](https://github.com/PramodCodes/yw-yappwrite/blob/1a06639/docs/settings-current.md).

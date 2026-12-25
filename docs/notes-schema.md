@@ -348,7 +348,7 @@ Schema:
     "notes": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 30000,
+      "maxLength": 60000,
       "description": "The complete revised notes, in Markdown."
     }
   }
