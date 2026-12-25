@@ -87,7 +87,7 @@ The same runs can be done without the browser with `OPENROUTER_API_KEY=sk-or-...
 
 ## Privacy
 
-API keys, notes and transcripts are kept in this browser only (`chrome.storage.local`). Transcript text goes only to the model provider you pick; with Ollama/LM Studio nothing leaves your computer, as long as you use Live captions or a local Whisper server. With AI transcription, audio goes to the speech-to-text service you choose. The debug log is kept in memory only and is gone when the panel closes.
+API keys, notes and transcripts are kept in this browser only (`chrome.storage.local`). Transcript text goes only to the model provider you pick; with Ollama/LM Studio none of it leaves your computer, as long as you use Live captions or a local Whisper server. (To estimate costs, the extension may download OpenRouter's public price list; it sends no transcript or key.) With AI transcription, audio goes to the speech-to-text service you choose. The debug log is kept in memory only and is gone when the panel closes.
 
 ## Known limits
 
