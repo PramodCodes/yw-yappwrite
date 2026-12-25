@@ -57,7 +57,7 @@ let lastUpdateAt = 0;
 // Sites whose own captions we can read. Each has a content script with the same messages.
 const CAPTION_SITES = {
   meet: { name: 'Meet', script: 'content/meet-captions.js', cc: 'Turn on captions in Meet (the <b>CC</b> button, or press <b>c</b>).' },
-  youtube: { name: 'YouTube', script: 'content/youtube-captions.js', cc: 'Turn on captions on the video (the <b>CC</b> button, or press <b>c</b>). Videos without captions need the <b>Tab audio + mic</b> source.' },
+  youtube: { name: 'YouTube', script: 'content/youtube-captions.js', cc: 'Turn on captions on the video (the <b>CC</b> button, or press <b>c</b>). Videos without captions need the <b>AI transcription</b> source.' },
 };
 
 function captionSite(url) {
@@ -702,7 +702,7 @@ async function start() {
   if (kind === 'captions') {
     const site = captionSite(tab.url);
     if (!site) {
-      return banner('Open a Google Meet call or a YouTube video first (or switch the source to <b>Tab audio + mic</b> for other sites).');
+      return banner('Open a Google Meet call or a YouTube video first (or switch the source to <b>AI transcription</b> for other sites).');
     }
     const name = CAPTION_SITES[site].name;
     capture = { kind, site, key: meetingKey(tab.url), tabId: tab.id }; // set first so the reader's first status message is accepted
